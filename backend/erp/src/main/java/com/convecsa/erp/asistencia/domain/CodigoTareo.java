@@ -15,5 +15,6 @@ public enum CodigoTareo {
     LCG,
     LSG,
     PAT,
-    FI
+    FI,
+    SM
 }

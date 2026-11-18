@@ -232,7 +232,7 @@ export type PeriodoCcRequest = {
   cadencia?: CadenciaPeriodoCc
 }
 
-export type CodigoTareoCc = 'LAB' | 'F' | 'DSC' | 'FE' | 'DM' | 'LIC'
+export type CodigoTareoCc = 'LAB' | 'F' | 'DSC' | 'FE' | 'DM' | 'LIC' | 'SM'
 
 export type TareoCcDia = {
   personaId: number
@@ -1089,4 +1089,5 @@ export const CODIGOS_TAREO: { codigo: CodigoTareoCc; label: string }[] = [
   { codigo: 'FE', label: 'Feriado' },
   { codigo: 'DM', label: 'D. médico' },
   { codigo: 'LIC', label: 'Licencia' },
+  { codigo: 'SM', label: 'Sin marcar' },
 ]

@@ -58,7 +58,7 @@ public class AsistenciaRegistro {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private CodigoTareo codigo = CodigoTareo.A;
+    private CodigoTareo codigo = CodigoTareo.SM;
 
     @Column(name = "minutos_extras_25", nullable = false)
     private int minutosExtras25;

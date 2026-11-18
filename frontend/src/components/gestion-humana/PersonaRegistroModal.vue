@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { XIcon } from '@lucide/vue'
+import { CheckIcon, XIcon } from '@lucide/vue'
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 
 import UbigeoCombobox from '@/components/gestion-humana/UbigeoCombobox.vue'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -451,87 +452,110 @@ function onCciPaste(index: number, event: ClipboardEvent) {
   cuenta.cci = applyDigits(target, `${target.value}${pasted}`, 20)
 }
 
-function validate(): { message: string; seccion: SeccionPersona } | null {
-  if (!form.apellidos.trim()) return { message: 'Ingrese los apellidos.', seccion: 'identidad' }
-  if (!form.nombres.trim()) return { message: 'Ingrese los nombres.', seccion: 'identidad' }
-  const documentoInvalido = mensajeNumeroDocumentoInvalido(form.tipoDocumento, form.numeroDocumento)
-  if (documentoInvalido) return { message: documentoInvalido, seccion: 'identidad' }
-  if (!form.fechaNacimiento) return { message: 'Ingrese la fecha de nacimiento.', seccion: 'identidad' }
-  if (form.tipoDocumento === 'DNI' && !form.fechaEmisionDni) {
-    return { message: 'Ingrese la fecha de emisión del DNI.', seccion: 'identidad' }
+function validarSeccion(seccion: SeccionPersona): string | null {
+  if (seccion === 'identidad') {
+    if (!form.apellidos.trim()) return 'Ingrese los apellidos.'
+    if (!form.nombres.trim()) return 'Ingrese los nombres.'
+    const documentoInvalido = mensajeNumeroDocumentoInvalido(form.tipoDocumento, form.numeroDocumento)
+    if (documentoInvalido) return documentoInvalido
+    if (!form.fechaNacimiento) return 'Ingrese la fecha de nacimiento.'
+    if (form.tipoDocumento === 'DNI' && !form.fechaEmisionDni) {
+      return 'Ingrese la fecha de emisión del DNI.'
+    }
+    if (form.tipoDocumento === 'DNI' && !form.fechaCaducidadDni) {
+      return 'Ingrese la fecha de caducidad del DNI.'
+    }
+    if (!form.celulares.some((celular) => celular.trim())) {
+      return 'Ingrese al menos un celular.'
+    }
+    if (!form.correo.trim()) return 'Ingrese el correo electrónico.'
+    if (!form.genero) return 'Seleccione el género.'
+    if (!form.contactoEmergenciaNombre.trim()) {
+      return 'Ingrese el nombre del contacto de emergencia.'
+    }
+    if (!form.contactoEmergenciaTelefono.trim()) {
+      return 'Ingrese el teléfono del contacto de emergencia.'
+    }
+    if (!form.gradoInstruccion) return 'Seleccione el grado de instrucción.'
+    if (!form.direccion.trim()) return 'Ingrese la dirección completa.'
+    if (!form.departamento.trim()) return 'Ingrese el departamento.'
+    if (!form.provincia.trim()) return 'Ingrese la provincia.'
+    if (!form.distrito.trim()) return 'Ingrese el distrito.'
+    return null
   }
-  if (form.tipoDocumento === 'DNI' && !form.fechaCaducidadDni) {
-    return { message: 'Ingrese la fecha de caducidad del DNI.', seccion: 'identidad' }
-  }
-  if (!form.celulares.some((celular) => celular.trim())) {
-    return { message: 'Ingrese al menos un celular.', seccion: 'identidad' }
-  }
-  if (!form.correo.trim()) return { message: 'Ingrese el correo electrónico.', seccion: 'identidad' }
-  if (!form.genero) return { message: 'Seleccione el género.', seccion: 'identidad' }
-  if (!form.contactoEmergenciaNombre.trim()) {
-    return { message: 'Ingrese el nombre del contacto de emergencia.', seccion: 'identidad' }
-  }
-  if (!form.contactoEmergenciaTelefono.trim()) {
-    return { message: 'Ingrese el teléfono del contacto de emergencia.', seccion: 'identidad' }
-  }
-  if (!form.gradoInstruccion) return { message: 'Seleccione el grado de instrucción.', seccion: 'identidad' }
-  if (!form.direccion.trim()) return { message: 'Ingrese la dirección completa.', seccion: 'identidad' }
-  if (!form.departamento.trim()) return { message: 'Ingrese el departamento.', seccion: 'identidad' }
-  if (!form.provincia.trim()) return { message: 'Ingrese la provincia.', seccion: 'identidad' }
-  if (!form.distrito.trim()) return { message: 'Ingrese el distrito.', seccion: 'identidad' }
 
-  for (const [index, experiencia] of form.experienciasLaborales.entries()) {
-    if (!experiencia.organizacion.trim() || !experiencia.cargo.trim() || !experiencia.fechaInicioLaboral) {
-      return {
-        message: `Complete organización, cargo e inicio laboral en la fila ${index + 1}.`,
-        seccion: 'experiencia',
+  if (seccion === 'experiencia') {
+    for (const [index, experiencia] of form.experienciasLaborales.entries()) {
+      if (!experiencia.organizacion.trim() || !experiencia.cargo.trim() || !experiencia.fechaInicioLaboral) {
+        return `Complete organización, cargo e inicio laboral en la fila ${index + 1}.`
+      }
+      if (experiencia.fechaFin && experiencia.fechaFin < experiencia.fechaInicioLaboral) {
+        return `La fecha de fin de la fila ${index + 1} no puede ser menor que la de inicio.`
       }
     }
-    if (experiencia.fechaFin && experiencia.fechaFin < experiencia.fechaInicioLaboral) {
-      return {
-        message: `La fecha de fin de la fila ${index + 1} no puede ser menor que la de inicio.`,
-        seccion: 'experiencia',
+    return null
+  }
+
+  if (seccion === 'banco') {
+    for (const [index, cuenta] of form.cuentasBancarias.entries()) {
+      if (!cuenta.banco || !cuenta.numeroCuenta.trim()) {
+        return `Complete banco y número de cuenta en la fila ${index + 1}.`
+      }
+      if (!/^\d+$/.test(cuenta.numeroCuenta)) {
+        return `El número de cuenta de la fila ${index + 1} solo admite números.`
+      }
+      if (cuenta.cci.length !== 20) {
+        return `El CCI de la fila ${index + 1} debe tener exactamente 20 dígitos.`
       }
     }
+    if (
+      form.cuentasBancarias.length > 0 &&
+      form.cuentasBancarias.filter((cuenta) => cuenta.principal).length !== 1
+    ) {
+      return 'Marque una sola cuenta como principal.'
+    }
+    return null
   }
 
-  for (const [index, cuenta] of form.cuentasBancarias.entries()) {
-    if (!cuenta.banco || !cuenta.numeroCuenta.trim()) {
-      return { message: `Complete banco y número de cuenta en la fila ${index + 1}.`, seccion: 'banco' }
-    }
-    if (!/^\d+$/.test(cuenta.numeroCuenta)) {
-      return { message: `El número de cuenta de la fila ${index + 1} solo admite números.`, seccion: 'banco' }
-    }
-    if (cuenta.cci.length !== 20) {
-      return { message: `El CCI de la fila ${index + 1} debe tener exactamente 20 dígitos.`, seccion: 'banco' }
-    }
-  }
-
-  if (
-    form.cuentasBancarias.length > 0 &&
-    form.cuentasBancarias.filter((cuenta) => cuenta.principal).length !== 1
-  ) {
-    return { message: 'Marque una sola cuenta como principal.', seccion: 'banco' }
-  }
-
-  if (!form.fechaVigenciaEmo) {
-    return { message: 'Ingrese la fecha de vigencia de EMO.', seccion: 'salud' }
-  }
-  if (!form.aptitudMedica) {
-    return { message: 'Seleccione la aptitud médica ocupacional.', seccion: 'salud' }
+  if (seccion === 'salud') {
+    if (!form.fechaVigenciaEmo) return 'Ingrese la fecha de vigencia de EMO.'
+    if (!form.aptitudMedica) return 'Seleccione la aptitud médica ocupacional.'
+    return null
   }
 
   for (const item of form.documentosChecklist) {
     if (!ESTADOS_CHECKLIST_VALIDOS.includes(item.estado)) {
-      return { message: `El documento ${documentoLabel(item.tipo)} no tiene un estado válido.`, seccion: 'documentos' }
+      return `El documento ${documentoLabel(item.tipo)} no tiene un estado válido.`
     }
     if (item.estado === 'NO_APLICA' && item.tipo !== 'CARNET_RETCC') {
-      return { message: 'No aplica solo está permitido en Carnet RETCC.', seccion: 'documentos' }
+      return 'No aplica solo está permitido en Carnet RETCC.'
     }
   }
-
   return null
 }
+
+function validate(): { message: string; seccion: SeccionPersona } | null {
+  for (const { value } of SECCIONES) {
+    const message = validarSeccion(value)
+    if (message) return { message, seccion: value }
+  }
+  return null
+}
+
+const seccionesCompletas = computed(
+  () => SECCIONES.filter((seccion) => !validarSeccion(seccion.value)).length,
+)
+const porcentajeAvance = computed(() =>
+  Math.round((seccionesCompletas.value / SECCIONES.length) * 100),
+)
+const indiceSeccionActiva = computed(() =>
+  Math.max(0, SECCIONES.findIndex((seccion) => seccion.value === seccionActiva.value)) + 1,
+)
+const seccionCompleta = computed(() => {
+  return Object.fromEntries(
+    SECCIONES.map((seccion) => [seccion.value, !validarSeccion(seccion.value)]),
+  ) as Record<SeccionPersona, boolean>
+})
 
 async function onSubmit() {
   error.value = ''
@@ -607,27 +631,39 @@ function onOverlayClick() {
         :aria-modal="isPage ? undefined : 'true'"
         aria-labelledby="persona-modal-title"
       >
-        <header class="flex shrink-0 items-center justify-between border-b border-palette-cyan/70 px-4 py-4 sm:px-6 lg:px-8">
-          <div>
-            <p class="text-[11px] font-semibold uppercase tracking-widest text-palette-royal">
-              Gestión Humana / Personal
-            </p>
-            <h2 id="persona-modal-title" class="mt-1 text-lg font-bold text-palette-navy">
-              {{ tituloModal }}
-            </h2>
+        <header class="flex shrink-0 flex-col gap-3 border-b border-palette-cyan/70 px-4 py-4 sm:px-6 lg:px-8">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-widest text-palette-royal">
+                Gestión Humana / Personal
+              </p>
+              <h2 id="persona-modal-title" class="mt-1 text-lg font-bold text-palette-navy">
+                {{ tituloModal }}
+              </h2>
+            </div>
+            <Button
+              v-if="!isGuest"
+              variant="ghost"
+              size="icon"
+              class="shrink-0"
+              type="button"
+              aria-label="Cerrar"
+              :disabled="submitting"
+              @click="emit('close')"
+            >
+              <XIcon />
+            </Button>
           </div>
-          <Button
-            v-if="!isGuest"
-            variant="ghost"
-            size="icon"
-            class="shrink-0"
-            type="button"
-            aria-label="Cerrar"
-            :disabled="submitting"
-            @click="emit('close')"
-          >
-            <XIcon />
-          </Button>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-3 text-xs text-slate-500">
+              <span>Sección {{ indiceSeccionActiva }} de {{ SECCIONES.length }}</span>
+              <span>{{ porcentajeAvance }} % completado</span>
+            </div>
+            <Progress
+              :model-value="porcentajeAvance"
+              class="h-2 bg-palette-ice [&_[data-slot=progress-indicator]]:bg-palette-navy"
+            />
+          </div>
         </header>
 
         <form
@@ -645,7 +681,19 @@ function onOverlayClick() {
                 :value="seccion.value"
                 class="h-9 w-full min-w-0 rounded-lg px-3 text-sm text-slate-500 data-active:bg-white data-active:text-palette-navy data-active:shadow-sm"
               >
-                {{ seccion.label }}
+                <span class="flex min-w-0 items-center justify-center gap-1.5">
+                  <CheckIcon
+                    v-if="seccionCompleta[seccion.value]"
+                    class="size-3.5 shrink-0 text-emerald-600"
+                    aria-hidden="true"
+                  />
+                  <span
+                    v-else
+                    class="size-1.5 shrink-0 rounded-full bg-slate-300"
+                    aria-hidden="true"
+                  />
+                  <span class="truncate">{{ seccion.label }}</span>
+                </span>
               </TabsTrigger>
             </TabsList>
             </div>

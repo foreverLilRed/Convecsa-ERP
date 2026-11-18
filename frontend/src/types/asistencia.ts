@@ -1,4 +1,4 @@
-export type EstadoAsistencia = 'ASISTIO' | 'FALTA' | 'PERMISO' | 'DESCANSO'
+export type EstadoAsistencia = 'ASISTIO' | 'FALTA' | 'PERMISO' | 'DESCANSO' | 'PENDIENTE'
 
 export type CodigoTareo =
   | 'A'
@@ -16,6 +16,7 @@ export type CodigoTareo =
   | 'LSG'
   | 'PAT'
   | 'FI'
+  | 'SM'
 
 export type TipoConceptoVariableTareo =
   | 'COMISION'
@@ -121,6 +122,7 @@ export const ESTADOS_ASISTENCIA: { value: EstadoAsistencia; label: string }[] = 
   { value: 'FALTA', label: 'Falta' },
   { value: 'PERMISO', label: 'Permiso' },
   { value: 'DESCANSO', label: 'Descanso' },
+  { value: 'PENDIENTE', label: 'Sin marcar' },
 ]
 
 export const CODIGOS_TAREO: { value: CodigoTareo; label: string }[] = [
@@ -139,6 +141,7 @@ export const CODIGOS_TAREO: { value: CodigoTareo; label: string }[] = [
   { value: 'LSG', label: 'Licencia sin goce' },
   { value: 'PAT', label: 'Licencia por paternidad' },
   { value: 'FI', label: 'Inasistencia injustificada' },
+  { value: 'SM', label: 'SM · Sin marcar' },
 ]
 
 export function diaMes(fecha: string): string {

@@ -75,6 +75,12 @@ onClickOutside(editorPanel, () => {
 })
 
 const colspanVacio = computed(() => 4 + props.planilla.diasLaborables.length + 2)
+const diasPendientes = computed(() =>
+  props.filasVista.reduce(
+    (total, fila) => total + fila.registros.filter((registro) => props.codigoDe(registro) === 'SM').length,
+    0,
+  ),
+)
 
 const cellInputClass =
   'h-8 w-full rounded-md border border-slate-300 bg-white px-1.5 text-center text-sm tabular-nums text-slate-900 focus-visible:border-sky-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500'
@@ -129,12 +135,15 @@ function codigoChipClass(codigo: CodigoTareo): string {
     case 'MAT_PRE':
     case 'MAT_POST':
       return 'bg-[#ffedd5] text-[#9a3412] border-[#fed7aa]'
+    case 'SM':
+      return 'border-dashed border-slate-300 bg-white text-slate-400'
     default:
       return 'bg-slate-100 text-slate-700 border-slate-300'
   }
 }
 
 function letraDe(codigo: CodigoTareo): string {
+  if (codigo === 'SM') return ''
   if (codigo === 'MAT_PRE') return 'PRE'
   if (codigo === 'MAT_POST') return 'POST'
   if (codigo === 'VAC_COMP') return 'VC'
@@ -184,8 +193,14 @@ async function abrirEditor(event: MouseEvent, fila: FilaVista, registro: Asisten
       <Skeleton v-for="row in 8" :key="row" class="h-12 w-full" />
     </div>
 
+    <p
+      v-if="diasPendientes > 0 && !loading"
+      class="mb-2 rounded-md border border-dashed border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900"
+    >
+      {{ diasPendientes }} día{{ diasPendientes === 1 ? '' : 's' }} sin marcar. El mes abre vacío: asigne un código a cada celda.
+    </p>
     <div
-      v-else
+      v-if="planilla"
       class="overflow-auto rounded-lg border border-slate-300 bg-white **:data-[slot=table-container]:overflow-visible"
       :class="compact ? 'min-h-0 flex-1' : 'max-h-[min(70vh,42rem)]'"
       tabindex="0"

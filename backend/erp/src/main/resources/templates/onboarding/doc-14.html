@@ -30,11 +30,16 @@
 </head>
 <body>
   <div class="pg">
-    <div class="hdr">
-      <div class="brand">CONVECSA</div>
-      <div style="font-size: 8pt; color: #4b5563; margin-top: 2px;">{{empleador_razon}} · RUC {{empleador_ruc}}</div>
-    </div>
-    <div class="doc-t">Finiquito / Conformidad de cese</div>
+    <header class="doc-hdr">
+      <div class="doc-hdr-row">
+        <div class="doc-hdr-empresa">
+          <strong>{{empleador_razon}}</strong>
+          <span>RUC {{empleador_ruc}}</span>
+          <span>{{empleador_domicilio}}</span>
+        </div>
+      </div>
+      <h1 class="doc-hdr-titulo">Finiquito / conformidad de cese</h1>
+    </header>
     <p>Conste por el presente documento el finiquito y la conformidad de cese que celebran, de una parte, <strong>{{empleador_razon}}</strong>, con RUC Nº {{empleador_ruc}} y domicilio fiscal en {{empleador_domicilio}}, a quien se denominará EL EMPLEADOR; y de la otra, el Sr. <strong>{{trabajador_nombres}} {{trabajador_apellidos}}</strong>, identificado con DNI Nº <strong>{{trabajador_dni}}</strong>, con domicilio en {{trabajador_direccion}}, a quien se denominará EL TRABAJADOR.</p>
     <p>EL TRABAJADOR laboró para EL EMPLEADOR desde el <strong>{{fecha_inicio}}</strong> hasta el <strong>{{fecha_cese}}</strong>, desempeñando el cargo de <strong>{{cargo}}</strong> en el proyecto <strong>{{proyecto}}</strong>. El vínculo laboral concluye por <strong>{{tipo_cese}}</strong>. Motivo: {{motivo_cese}}. Tiempo de servicio: <strong>{{tiempo_servicio}}</strong>.</p>
     <p>Las partes dejan constancia de que se ha formulado la liquidación de beneficios sociales por un total de <strong>S/ {{liq_total}}</strong> ({{liq_total_letras}}), que comprende CTS trunca (S/ {{liq_cts}}), gratificación trunca (S/ {{liq_grati}}) y vacaciones truncas (S/ {{liq_vacaciones}}), sin perjuicio de los descuentos de ley que correspondan al momento del pago.</p>

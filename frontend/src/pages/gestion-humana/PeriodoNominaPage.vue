@@ -3,11 +3,13 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
+  FileSpreadsheetIcon,
   FileTextIcon,
   MailIcon,
   PencilIcon,
   PlusIcon,
   PrinterIcon,
+  UploadIcon,
   XIcon,
 } from '@lucide/vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -40,8 +42,10 @@ import {
   descargarBoletaPdf,
   descargarBoletasPdf,
   descargarAsientoContablePdf,
+  descargarPlanillaExcel,
   enviarBoletasCorreo,
   generarBoletas,
+  importarPlanillaExcel,
   imprimirBoletaPdf,
   imprimirBoletasPdf,
   listarAfp,
@@ -95,6 +99,7 @@ const editAsig = ref(false)
 const editAfpId = ref('')
 const extras = ref<ExtraRow[]>([])
 const selectedIds = ref<number[]>([])
+const excelInput = ref<HTMLInputElement | null>(null)
 let extraSeq = 0
 
 const money = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' })
@@ -286,6 +291,55 @@ async function descargarAsiento() {
     )
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'No se pudo descargar el asiento contable.')
+  } finally {
+    acting.value = false
+  }
+}
+
+async function onExportarExcel() {
+  if (!periodo.value) {
+    return
+  }
+  acting.value = true
+  try {
+    await descargarPlanillaExcel(
+      periodoId.value,
+      `planilla-${periodo.value.anio}${String(periodo.value.mes).padStart(2, '0')}.xlsx`,
+    )
+    toast.success('Planilla exportada.')
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'No se pudo exportar el Excel.')
+  } finally {
+    acting.value = false
+  }
+}
+
+async function onImportarExcel(event: Event) {
+  const input = event.target as HTMLInputElement
+  const archivo = input.files?.[0]
+  input.value = ''
+  if (!archivo) {
+    return
+  }
+  if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
+    toast.error('El archivo debe ser .xlsx')
+    return
+  }
+  acting.value = true
+  try {
+    const resumen = await importarPlanillaExcel(periodoId.value, archivo)
+    periodo.value = await obtenerPeriodo(periodoId.value)
+    await Promise.all([loadBoletas(), loadAsiento()])
+    if (resumen.errores > 0) {
+      const detalle = resumen.detalles.slice(0, 3).join(' · ')
+      toast.warning(
+        `${resumen.aplicadas} filas aplicadas, ${resumen.errores} con error.${detalle ? ` ${detalle}` : ''}`,
+      )
+    } else {
+      toast.success(`${resumen.aplicadas} filas aplicadas.`)
+    }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'No se pudo importar el Excel.')
   } finally {
     acting.value = false
   }
@@ -495,6 +549,35 @@ onMounted(() => {
       >
         Cerrar periodo
       </Button>
+      <Button
+        v-if="esBorrador && (periodo?.cantidadBoletas ?? 0) > 0"
+        variant="outline"
+        class="h-10 px-4"
+        type="button"
+        :disabled="acting"
+        @click="onExportarExcel"
+      >
+        <FileSpreadsheetIcon data-icon="inline-start" />
+        Exportar Excel
+      </Button>
+      <Button
+        v-if="esBorrador && (periodo?.cantidadBoletas ?? 0) > 0"
+        variant="outline"
+        class="h-10 px-4"
+        type="button"
+        :disabled="acting"
+        @click="excelInput?.click()"
+      >
+        <UploadIcon data-icon="inline-start" />
+        Importar Excel
+      </Button>
+      <input
+        ref="excelInput"
+        class="hidden"
+        type="file"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        @change="onImportarExcel"
+      >
     </div>
 
     <section

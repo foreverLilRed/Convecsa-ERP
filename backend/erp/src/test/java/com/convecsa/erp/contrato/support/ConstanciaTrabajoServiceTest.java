@@ -44,7 +44,7 @@ class ConstanciaTrabajoServiceTest {
         String html = service.generar(10L);
 
         assertThat(html).contains("hasta la fecha", "Supervisor &lt;obra&gt;", "Hospital &amp; sede",
-                "ANA ROJAS", "<img src=\"data:image/png;base64,");
+                "ANA ROJAS", "src=\"data:image/png;base64,");
         assertThat(html).doesNotContain("Supervisor <obra>", "Hospital & sede", "Imprimir / guardar PDF");
         assertThat(html).doesNotContain("OROSCO MARTÍNEZ JORGE LUIS", "Gerente General");
     }

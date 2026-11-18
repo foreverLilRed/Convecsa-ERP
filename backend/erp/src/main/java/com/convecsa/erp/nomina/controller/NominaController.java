@@ -13,8 +13,10 @@ import com.convecsa.erp.nomina.dto.PeriodoNominaDTO;
 import com.convecsa.erp.nomina.dto.PeriodoNominaRequest;
 import com.convecsa.erp.nomina.dto.NominaDocumentoConfiguracionDTO;
 import com.convecsa.erp.nomina.dto.NominaDocumentoConfiguracionRequest;
+import com.convecsa.erp.nomina.dto.PlanillaImportResumenDTO;
 import com.convecsa.erp.nomina.service.InterfazNominaService;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/gestion-humana/nominas")
@@ -170,6 +173,32 @@ public class NominaController {
     public NominaDocumentoConfiguracionDTO guardarConfiguracionDocumento(
             @Valid @RequestBody NominaDocumentoConfiguracionRequest request) {
         return nominaService.guardarConfiguracionDocumento(request);
+    }
+
+    @GetMapping("/periodos/{id}/planilla/excel")
+    public ResponseEntity<byte[]> exportarPlanillaExcel(@PathVariable Long id) {
+        PeriodoNominaDTO periodo = nominaService.obtenerPeriodo(id);
+        String filename = String.format("planilla-%d%02d.xlsx", periodo.getAnio(), periodo.getMes());
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(filename, StandardCharsets.UTF_8)
+                .build();
+        headers.setContentDisposition(disposition);
+        byte[] excel = nominaService.exportarPlanillaExcel(id);
+        headers.setContentLength(excel.length);
+        return new ResponseEntity<>(excel, headers, HttpStatus.OK);
+    }
+
+    @PostMapping(value = "/periodos/{id}/planilla/excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public PlanillaImportResumenDTO importarPlanillaExcel(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Adjunte un archivo Excel de planilla");
+        }
+        return nominaService.importarPlanillaExcel(id, file.getBytes(), file.getOriginalFilename());
     }
 
     private static ResponseEntity<byte[]> pdfResponse(byte[] pdf, String filename, boolean descarga) {

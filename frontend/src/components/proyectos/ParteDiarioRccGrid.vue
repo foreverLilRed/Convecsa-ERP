@@ -149,7 +149,16 @@ function esIncidencia(codigo: CodigoTareoCc): boolean {
   return INCIDENCIAS.includes(codigo)
 }
 
+function esPendiente(codigo: CodigoTareoCc): boolean {
+  return codigo === 'SM'
+}
+
+const diasPendientes = computed(
+  () => props.grilla.dias.filter((dia) => dia.codigo === 'SM').length,
+)
+
 function codigoBadgeClass(codigo: CodigoTareoCc): string {
+  if (codigo === 'SM') return 'border-dashed border-slate-300 bg-white text-slate-400'
   if (codigo === 'F') return 'border-red-200 bg-red-100 text-red-800'
   if (codigo === 'DSC') return 'border-slate-300 bg-slate-200 text-slate-700'
   if (codigo === 'FE') return 'border-amber-200 bg-amber-100 text-amber-900'
@@ -186,12 +195,12 @@ function setHoras(dia: TareoCcDia, campo: 'horasOrd' | 'he60' | 'he100', valor: 
 
 function onCodigoChange(dia: TareoCcDia, codigo: string) {
   dia.codigo = codigo as CodigoTareoCc
-  if (esIncidencia(dia.codigo)) {
+  if (esIncidencia(dia.codigo) || esPendiente(dia.codigo)) {
     dia.horasOrd = 0
     dia.he60 = 0
     dia.he100 = 0
   }
-  if (codigo === 'F' || codigo === 'DSC') {
+  if (codigo === 'F' || codigo === 'DSC' || codigo === 'SM') {
     dia.movilidad = false
   }
 }
@@ -241,8 +250,15 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
     <Skeleton v-for="row in 8" :key="row" class="h-10 w-full" />
   </div>
 
+  <p
+    v-if="!loading && diasPendientes > 0"
+    class="mb-2 rounded-md border border-dashed border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900"
+  >
+    {{ diasPendientes }} día{{ diasPendientes === 1 ? '' : 's' }} sin marcar. El mes abre vacío: asigne un código a cada celda.
+  </p>
+
   <div
-    v-else
+    v-if="!loading"
     class="overflow-auto rounded-lg border border-palette-cyan/60 **:data-[slot=table-container]:overflow-visible"
     tabindex="0"
     role="region"
@@ -391,6 +407,28 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
               >
                 —
               </TableCell>
+            </template>
+            <template v-else-if="esPendiente(diaDe(persona.personaId, fecha)!.codigo)">
+              <TableCell
+                class="p-0 text-center"
+                :class="diaCellClass(fecha, fecha === hoyIso, cesadoEnMes(persona))"
+              >
+                <button
+                  type="button"
+                  class="mx-auto inline-flex h-6 min-w-8 items-center justify-center rounded border border-dashed border-slate-300 bg-white px-1 font-mono text-[10px] font-black text-slate-400"
+                  :disabled="cerrado"
+                  :aria-label="`Día ${fecha} de ${persona.apellidos} sin marcar`"
+                  @click="abrirExtras($event, diaDe(persona.personaId, fecha)!)"
+                />
+              </TableCell>
+              <TableCell
+                class="p-0 text-center"
+                :class="diaCellClass(fecha, fecha === hoyIso, cesadoEnMes(persona))"
+              />
+              <TableCell
+                class="p-0 text-center"
+                :class="diaCellClass(fecha, fecha === hoyIso, cesadoEnMes(persona))"
+              />
             </template>
             <template v-else-if="esIncidencia(diaDe(persona.personaId, fecha)!.codigo)">
               <TableCell

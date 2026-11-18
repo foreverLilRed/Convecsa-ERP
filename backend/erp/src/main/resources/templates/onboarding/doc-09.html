@@ -18,37 +18,17 @@
 </head>
 <body>
   <div class="page-wrap">
-    <table style="width:100%;border-collapse:collapse;border:1.5px solid #000;margin-bottom:10px;">
-      <tr style="background:#0052CC;color:#fff;">
-        <td colspan="3" style="text-align:center;font-weight:bold;font-size:10.5pt;padding:4px 0;letter-spacing:0.5px;border-bottom:1.5px solid #000;text-transform:uppercase;">
-          {{empleador_razon}} — DEPARTAMENTO DE RECURSOS HUMANOS
-        </td>
-      </tr>
-      <tr style="height:58px;">
-        <td style="width:26%;border-right:1.5px solid #000;text-align:center;vertical-align:middle;padding:4px 8px;">
-          <div style="font-size:14pt;font-weight:900;color:#0052CC;">CONVECSA</div>
-        </td>
-        <td style="width:50%;border-right:1.5px solid #000;text-align:center;vertical-align:middle;padding:4px 8px;">
-          <div style="font-size:10.5pt;font-weight:bold;color:#000;line-height:1.25;text-transform:uppercase;">FICHA DEL TRABAJADOR</div>
-        </td>
-        <td style="width:24%;vertical-align:middle;padding:0;">
-          <table style="width:100%;border-collapse:collapse;font-size:8pt;color:#000;">
-            <tr>
-              <td style="padding:2.5px 6px;width:60px;border-bottom:1px solid #000;border-right:1px solid #000;">Código:</td>
-              <td style="padding:2.5px 6px;border-bottom:1px solid #000;">CVSA-PRH.07.F02</td>
-            </tr>
-            <tr>
-              <td style="padding:2.5px 6px;border-bottom:1px solid #000;border-right:1px solid #000;">Revisión:</td>
-              <td style="padding:2.5px 6px;border-bottom:1px solid #000;">01</td>
-            </tr>
-            <tr>
-              <td style="padding:2.5px 6px;border-right:1px solid #000;">Fecha:</td>
-              <td style="padding:2.5px 6px;">{{fecha_firma}}</td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
+    <header class="doc-hdr">
+      <div class="doc-hdr-row">
+        <div class="doc-hdr-empresa">
+          <strong>{{empleador_razon}}</strong>
+          <span>RUC {{empleador_ruc}}</span>
+          <span>{{empleador_domicilio}}</span>
+        </div>
+      </div>
+      <h1 class="doc-hdr-titulo">Ficha del trabajador</h1>
+      <p class="doc-hdr-sub">Código CVSA-PRH.07.F02 · Rev. 01 · Fecha {{fecha_firma}}</p>
+    </header>
 
     <table style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:8px;">
       <tr>

@@ -8,7 +8,7 @@
 
     @page {
       size: A4 portrait;
-      margin: 8.5mm 11mm 8.5mm 11mm;
+      margin: 0;
     }
 
     * {
@@ -43,7 +43,7 @@
       min-height: 297mm;
       margin: 20px auto;
       background: #ffffff;
-      padding: 8.5mm 11mm;
+      padding: 18mm 20mm 15mm;
       box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
       display: flex;
       flex-direction: column;
@@ -175,11 +175,17 @@
 <body>
   <div class="sheet-wrapper">
     <div>
-      <div class="header">
-        <div class="header-badge">{{empleador_razon}} • CONTRATO LABORAL</div>
-        <div class="header-title">CONTRATO DE TRABAJO A PLAZO FIJO POR OBRA DETERMINADA O SERVICIO ESPECÍFICO</div>
-        <div class="header-legal">RÉGIMEN LABORAL ESPECIAL MYPE (D.L. N° 1086 / D.S. N° 013-2013-PRODUCE) Y D.S. Nº 003-97-TR (ART. 63°)</div>
-      </div>
+      <header class="doc-hdr">
+        <div class="doc-hdr-row">
+          <div class="doc-hdr-empresa">
+            <strong>{{empleador_razon}}</strong>
+            <span>RUC {{empleador_ruc}}</span>
+            <span>{{empleador_domicilio}}</span>
+          </div>
+        </div>
+        <h1 class="doc-hdr-titulo">Contrato de trabajo a plazo fijo por obra o servicio específico</h1>
+        <p class="doc-hdr-sub">Régimen laboral especial MYPE (D.L. N.° 1086 / D.S. N.° 013-2013-PRODUCE) y D.S. N.° 003-97-TR (art. 63°)</p>
+      </header>
 
       <hr class="divider"/>
 

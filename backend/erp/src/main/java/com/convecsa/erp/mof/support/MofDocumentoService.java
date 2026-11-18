@@ -32,42 +32,29 @@ public class MofDocumentoService {
                     * { margin: 0; padding: 0; box-sizing: border-box; }
                     @page { size: A4 portrait; margin: 0; }
                     html, body { background: #f1f5f9; font-family: Inter, sans-serif; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                    .wrap { max-width: 820px; margin: 0 auto; padding: 24px 16px 40px; }
-                    .iso-header { width: 100%%; border-collapse: collapse; background: #fff; border: 2px solid #0f172a; margin-bottom: 24px; }
-                    .iso-header td { border: 1px solid #cbd5e1; padding: 8px 12px; vertical-align: middle; }
-                    .iso-logo { width: 25%%; text-align: center; background: #fafafa; }
-                    .iso-title { width: 50%%; text-align: center; }
-                    .iso-meta { width: 25%%; font-size: 7.5pt; color: #334155; line-height: 1.4; }
+                    .wrap { max-width: 210mm; margin: 0 auto; background: #fff; }
                     @media print {
                       html, body { background: #fff !important; }
-                      .wrap { padding: 10mm 12mm !important; max-width: 100%% !important; }
+                      .wrap { max-width: 100%% !important; }
                     }
                   </style>
                 </head>
                 <body>
                   <div class="wrap">
-                    <table class="iso-header">
-                      <tr>
-                        <td class="iso-logo">
-                          <div style="font-size:16pt;font-weight:900;color:#1d4ed8;letter-spacing:-0.02em;">CONVECSA</div>
-                        </td>
-                        <td class="iso-title">
-                          <div style="font-size:10pt;font-weight:800;color:#0f172a;letter-spacing:.02em;text-transform:uppercase;">CONVECSA S.A.C.</div>
-                          <div style="font-size:11pt;font-weight:900;color:#1d4ed8;margin:2px 0;">MANUAL DE ORGANIZACIÓN Y FUNCIONES</div>
-                          <div style="font-size:7.5pt;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">Sistema de Gestión de Calidad (SGC)</div>
-                        </td>
-                        <td class="iso-meta">
-                          <div style="border-bottom:1px solid #e2e8f0;margin-bottom:3px;"><strong>Código:</strong> CVSA-MOF</div>
-                          <div style="border-bottom:1px solid #e2e8f0;margin-bottom:3px;"><strong>Versión:</strong> Rev. 00</div>
-                          <div><strong>Fecha:</strong> 01/09/2025</div>
-                        </td>
-                      </tr>
-                    </table>
+                    %s
                     %s
                   </div>
                 </body>
                 </html>
-                """.formatted(cards));
+                """.formatted(
+                com.convecsa.erp.common.documento.DocumentoEstilo.encabezado(
+                        "",
+                        "CONVECSA S.A.C.",
+                        "20601414067",
+                        "Calle Van Gogh 345, Urb. San Borja, Lima",
+                        "MANUAL DE ORGANIZACIÓN Y FUNCIONES",
+                        "Código CVSA-MOF · Rev. 00 · Sistema de Gestión de Calidad"),
+                cards));
     }
 
     private static String card(MofPuestoDTO puesto) {

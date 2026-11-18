@@ -152,23 +152,16 @@
         <table class="copia">
           <tr>
             <td class="copia-cuerpo">
-              <table class="hdr">
-                <tr>
-                  <td class="brand">
-                    <div>
-                      {{logo_empresa_html}}<span class="marca">CONVECSA</span>
-                      <span class="badge">Copia Empleador</span>
-                    </div>
-                    <div class="emp">EMPRESA: {{empleador_razon}}</div>
-                    <div class="emp">RUC: {{empleador_ruc}}</div>
-                    <div class="emp">DIRECCION: {{empleador_domicilio}}</div>
-                  </td>
-                  <td class="doc">
-                    <div class="doc-t">BOLETA DE PAGO {{periodo_titulo}}</div>
-                    <div class="doc-p">PERIODO DE PAGO: {{periodo_titulo}}</div>
-                  </td>
-                </tr>
-              </table>
+              <header class="doc-hdr doc-hdr-compact">
+                <div class="doc-hdr-row">
+                  {{logo_empresa_html}}
+                  <div class="doc-hdr-empresa">
+                    <strong>{{empleador_razon}}</strong>
+                    <span>RUC {{empleador_ruc}} · {{empleador_domicilio}}</span>
+                  </div>
+                </div>
+                <h1 class="doc-hdr-titulo">Boleta de pago {{periodo_titulo}} · Copia empleador</h1>
+              </header>
               <table class="ficha">
                 <thead>
                   <tr><th colspan="4">DATOS DEL TRABAJADOR</th></tr>
@@ -254,23 +247,16 @@
         <table class="copia">
           <tr>
             <td class="copia-cuerpo">
-              <table class="hdr">
-                <tr>
-                  <td class="brand">
-                    <div>
-                      {{logo_empresa_html}}<span class="marca">CONVECSA</span>
-                      <span class="badge">Copia Trabajador</span>
-                    </div>
-                    <div class="emp">EMPRESA: {{empleador_razon}}</div>
-                    <div class="emp">RUC: {{empleador_ruc}}</div>
-                    <div class="emp">DIRECCION: {{empleador_domicilio}}</div>
-                  </td>
-                  <td class="doc">
-                    <div class="doc-t">BOLETA DE PAGO {{periodo_titulo}}</div>
-                    <div class="doc-p">PERIODO DE PAGO: {{periodo_titulo}}</div>
-                  </td>
-                </tr>
-              </table>
+              <header class="doc-hdr doc-hdr-compact">
+                <div class="doc-hdr-row">
+                  {{logo_empresa_html}}
+                  <div class="doc-hdr-empresa">
+                    <strong>{{empleador_razon}}</strong>
+                    <span>RUC {{empleador_ruc}} · {{empleador_domicilio}}</span>
+                  </div>
+                </div>
+                <h1 class="doc-hdr-titulo">Boleta de pago {{periodo_titulo}} · Copia trabajador</h1>
+              </header>
               <table class="ficha">
                 <thead>
                   <tr><th colspan="4">DATOS DEL TRABAJADOR</th></tr>

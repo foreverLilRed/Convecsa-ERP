@@ -37,11 +37,16 @@
 </head>
 <body>
   <div class="pg">
-    <div class="hdr">
-      <div class="brand">CONVECSA</div>
-      <div style="font-size: 8pt; color: #4b5563; margin-top: 2px;">{{empleador_razon}} · RUC {{empleador_ruc}}</div>
-    </div>
-    <div class="doc-t">Liquidación de Beneficios Sociales</div>
+    <header class="doc-hdr">
+      <div class="doc-hdr-row">
+        <div class="doc-hdr-empresa">
+          <strong>{{empleador_razon}}</strong>
+          <span>RUC {{empleador_ruc}}</span>
+          <span>{{empleador_domicilio}}</span>
+        </div>
+      </div>
+      <h1 class="doc-hdr-titulo">Liquidación de beneficios sociales</h1>
+    </header>
     <p>Se deja constancia de la liquidación de beneficios sociales correspondiente al cese laboral de <strong>{{trabajador_nombres}} {{trabajador_apellidos}}</strong>, identificado con DNI Nº <strong>{{trabajador_dni}}</strong>, quien laboró para {{empleador_razon}} desde el <strong>{{fecha_inicio}}</strong> hasta el <strong>{{fecha_cese}}</strong> (tiempo de servicio: <strong>{{tiempo_servicio}}</strong>), en el cargo de <strong>{{cargo}}</strong>.</p>
     <div class="meta">
       <p><strong>Tipo de cese:</strong> {{tipo_cese}}</p>

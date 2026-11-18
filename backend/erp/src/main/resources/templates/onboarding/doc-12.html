@@ -36,12 +36,17 @@
 <body>
   <div class="page-wrap">
     <div class="doc-card">
-      <div class="hdr">
-        <div class="co">{{empleador_razon}}</div>
-        <div class="ruc">RUC Nº {{empleador_ruc}} | {{empleador_domicilio}}</div>
-        <div class="doc-t">CONSTANCIA Y DECLARACIÓN JURADA DE CANCELACIÓN TOTAL DE OBLIGACIONES LABORALES Y NO ADEUDO</div>
-        <div class="doc-sub">EXPEDIENTE LABORAL DNI N° {{trabajador_dni}} — EMISIÓN: {{fecha_firma}}</div>
-      </div>
+      <header class="doc-hdr">
+        <div class="doc-hdr-row">
+          <div class="doc-hdr-empresa">
+            <strong>{{empleador_razon}}</strong>
+            <span>RUC {{empleador_ruc}}</span>
+            <span>{{empleador_domicilio}}</span>
+          </div>
+        </div>
+        <h1 class="doc-hdr-titulo">Constancia y declaración jurada de no adeudo</h1>
+        <p class="doc-hdr-sub">Expediente laboral DNI N.° {{trabajador_dni}} — Emisión: {{fecha_firma}}</p>
+      </header>
       <p class="paragraph">Por el presente documento, el suscrito:</p>
       <div style="background:#F4F8FF;border:1.5px solid #2563EB;border-radius:6px;padding:7px 10px;margin:4px 0 8px;">
         <table style="width:100%;border-collapse:collapse;font-size:7.5pt;">

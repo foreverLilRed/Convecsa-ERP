@@ -1,8 +1,10 @@
 import {
+  ApiError,
   apiRequest,
   downloadAuthenticatedRequest,
   openAuthenticatedRequest,
 } from '@/services/http'
+import { clearSession, getSession } from '@/services/auth/session'
 import type {
   Afp,
   AsientoContable,
@@ -13,6 +15,7 @@ import type {
   NominaDocumentoConfiguracion,
   PeriodoNomina,
   PeriodoNominaRequest,
+  PlanillaImportResumen,
 } from '@/types/nomina'
 import type { PagedResponse } from '@/types/persona'
 
@@ -161,4 +164,49 @@ export function guardarConfiguracionDocumento(
     '/api/gestion-humana/nominas/documentos/configuracion',
     { method: 'PUT', body: JSON.stringify(request) },
   )
+}
+
+export function descargarPlanillaExcel(periodoId: number, filename: string): Promise<void> {
+  return downloadAuthenticatedRequest(
+    `/api/gestion-humana/nominas/periodos/${periodoId}/planilla/excel`,
+    filename,
+  )
+}
+
+export async function importarPlanillaExcel(
+  periodoId: number,
+  file: File,
+): Promise<PlanillaImportResumen> {
+  const session = getSession()
+  const headers: Record<string, string> = session?.token ? { Authorization: `Bearer ${session.token}` } : {}
+  const body = new FormData()
+  body.append('file', file)
+  const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
+  let response: Response
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/api/gestion-humana/nominas/periodos/${periodoId}/planilla/excel`,
+      { method: 'POST', headers, body },
+    )
+  } catch {
+    throw new ApiError('No se pudo conectar con el servidor.', 0)
+  }
+  if (response.status === 401) {
+    clearSession()
+    const pathname = window.location.pathname
+    if (pathname !== '/login' && !pathname.startsWith('/invitar/')) {
+      window.location.assign('/login')
+    }
+  }
+  if (!response.ok) {
+    let message = `Error ${response.status}`
+    try {
+      const payload = (await response.json()) as { message?: string }
+      message = payload.message ?? message
+    } catch {
+      // respuesta no JSON
+    }
+    throw new ApiError(message, response.status)
+  }
+  return (await response.json()) as PlanillaImportResumen
 }

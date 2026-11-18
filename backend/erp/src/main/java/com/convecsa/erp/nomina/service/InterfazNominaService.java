@@ -13,6 +13,7 @@ import com.convecsa.erp.nomina.dto.PeriodoNominaDTO;
 import com.convecsa.erp.nomina.dto.PeriodoNominaRequest;
 import com.convecsa.erp.nomina.dto.NominaDocumentoConfiguracionDTO;
 import com.convecsa.erp.nomina.dto.NominaDocumentoConfiguracionRequest;
+import com.convecsa.erp.nomina.dto.PlanillaImportResumenDTO;
 import java.util.List;
 
 public interface InterfazNominaService {
@@ -54,4 +55,8 @@ public interface InterfazNominaService {
     NominaDocumentoConfiguracionDTO obtenerConfiguracionDocumento();
 
     NominaDocumentoConfiguracionDTO guardarConfiguracionDocumento(NominaDocumentoConfiguracionRequest request);
+
+    byte[] exportarPlanillaExcel(Long periodoId);
+
+    PlanillaImportResumenDTO importarPlanillaExcel(Long periodoId, byte[] contenido, String nombreOriginal);
 }

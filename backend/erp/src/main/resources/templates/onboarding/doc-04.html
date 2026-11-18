@@ -39,12 +39,17 @@
 <body>
   <div class="page-wrap">
     <div class="doc-card">
-      <div class="hdr">
-        <div class="co">{{empleador_razon}}</div>
-        <div class="ruc">RUC Nº {{empleador_ruc}} | {{empleador_domicilio}}</div>
-        <div class="doc-t">DECLARACIÓN JURADA DE ELECCIÓN DE SISTEMA PREVISIONAL</div>
-        <div class="doc-sub">EXPEDIENTE LABORAL DNI N° {{trabajador_dni}} — EMISIÓN: {{fecha_firma}}</div>
-      </div>
+      <header class="doc-hdr">
+        <div class="doc-hdr-row">
+          <div class="doc-hdr-empresa">
+            <strong>{{empleador_razon}}</strong>
+            <span>RUC {{empleador_ruc}}</span>
+            <span>{{empleador_domicilio}}</span>
+          </div>
+        </div>
+        <h1 class="doc-hdr-titulo">Declaración jurada de elección de sistema previsional</h1>
+        <p class="doc-hdr-sub">Expediente laboral DNI N.° {{trabajador_dni}} — Emisión: {{fecha_firma}}</p>
+      </header>
       <div class="legal-tag">MARCO LEGAL: Ley Nº 28991, D.S. Nº 009-2008-TR y D.U. Nº 054-2002</div>
       <div class="data-box">
         <div class="data-row"><span class="label">Apellidos y Nombres:</span> <span class="val">{{trabajador_apellidos}} {{trabajador_nombres}}</span></div>

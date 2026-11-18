@@ -71,16 +71,13 @@ public class ConstanciaTrabajoService {
                 <!doctype html><html lang="es"><head><meta charset="utf-8">
                 <title>Constancia de trabajo - %s</title><style>
                 @page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;background:#dbe4ee;font-family:Arial,sans-serif;color:#1e293b}
-                .page{width:210mm;min-height:297mm;margin:0 auto 20px;background:white;padding:20mm 22mm 15mm;display:flex;flex-direction:column;box-shadow:0 8px 24px #33415533}
-                .brand{height:27mm;border-bottom:2px solid #0052cc;display:flex;align-items:center;padding-bottom:3mm}
-                .brand img{max-width:80mm;max-height:22mm;object-fit:contain}
-                h1{color:#0052cc;text-align:center;font-size:17pt;letter-spacing:.08em;margin:17mm 0 12mm}
+                .page{width:210mm;min-height:297mm;margin:0 auto 20px;background:white;display:flex;flex-direction:column;box-shadow:0 8px 24px #33415533}
                 p{font-size:10pt;line-height:1.7;text-align:justify;margin:0 0 6mm}.saludo{font-weight:700}
                 .fecha{margin-top:auto;text-align:right;font-style:italic}
                 .footer{border-top:1px solid #e2e8f0;padding-top:5mm;text-align:center;color:#64748b;font-size:8pt;margin-top:18mm}
                 @media print{body{background:white}.page{margin:0;box-shadow:none;width:210mm;min-height:297mm}}
                 </style></head><body>
-                <main class="page"><div class="brand"><img src="%s" alt="Logo CONVECSA"></div><h1>CONSTANCIA DE TRABAJO</h1>
+                <main class="page">%s
                 <p class="saludo">A QUIEN CORRESPONDA:</p>
                 <p>Por medio de la presente, <strong>%s</strong>, con RUC N.° <strong>%s</strong> y domicilio fiscal en %s, deja constancia de que <strong>%s</strong>, con %s N.° <strong>%s</strong>, %s.</p>
                 <p>Durante dicho período, desempeñó el cargo de <strong>%s</strong>%s, según su contrato de trabajo.</p>
@@ -89,7 +86,8 @@ public class ConstanciaTrabajoService {
                 <div class="footer">%s · RUC %s</div></main></body></html>
                 """.formatted(
                 nombre,
-                logoSrc(configuracion),
+                com.convecsa.erp.common.documento.DocumentoEstilo.encabezado(
+                        logoSrc(configuracion), razon, ruc, domicilio, "CONSTANCIA DE TRABAJO"),
                 razon,
                 ruc,
                 domicilio,

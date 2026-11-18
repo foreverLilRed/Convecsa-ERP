@@ -47,6 +47,7 @@ const CODIGOS_SIN_HORAS: CodigoTareo[] = [
   'LSG',
   'PAT',
   'FI',
+  'SM',
 ]
 
 export function useAsistenciaPlanilla(options: UseAsistenciaPlanillaOptions = {}) {

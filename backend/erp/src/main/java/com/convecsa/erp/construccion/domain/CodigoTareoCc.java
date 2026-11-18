@@ -6,5 +6,6 @@ public enum CodigoTareoCc {
     DSC,
     FE,
     DM,
-    LIC
+    LIC,
+    SM
 }

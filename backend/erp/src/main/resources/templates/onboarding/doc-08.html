@@ -42,12 +42,17 @@
 <body>
   <div class="page-wrap">
     <div class="doc-card">
-      <div class="hdr">
-        <div class="co">{{empleador_razon}}</div>
-        <div class="ruc">RUC Nº {{empleador_ruc}} | {{empleador_domicilio}}</div>
-        <div class="doc-t">REGISTRO DE ENTREGA DE EPP E INDUCCIÓN DE SST</div>
-        <div class="doc-sub">EXPEDIENTE LABORAL DNI N° {{trabajador_dni}} — EMISIÓN: {{fecha_firma}}</div>
-      </div>
+      <header class="doc-hdr">
+        <div class="doc-hdr-row">
+          <div class="doc-hdr-empresa">
+            <strong>{{empleador_razon}}</strong>
+            <span>RUC {{empleador_ruc}}</span>
+            <span>{{empleador_domicilio}}</span>
+          </div>
+        </div>
+        <h1 class="doc-hdr-titulo">Registro de entrega de EPP e inducción de SST</h1>
+        <p class="doc-hdr-sub">Expediente laboral DNI N.° {{trabajador_dni}} — Emisión: {{fecha_firma}}</p>
+      </header>
       <div class="legal-tag">MARCO LEGAL: Art. 60 Ley Nº 29783, D.S. Nº 005-2012-TR y R.M. 050-2013-TR</div>
       <div class="data-box">
         <div class="data-row"><span class="label">Trabajador:</span> <span class="val">{{trabajador_nombres}} {{trabajador_apellidos}}</span></div>

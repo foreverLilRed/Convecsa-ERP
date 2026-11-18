@@ -36,6 +36,19 @@ API en `http://localhost:8080`. Base de datos en `localhost:5432` (usuario/contr
 curl http://localhost:8080/api/gestion-humana/personas?page=0&size=1
 ```
 
+Datos de prueba (solo local, **no ejecutar en producción**): 40 personas con DNI `90000001`–`90000040`, 45 contratos y 3 periodos `SEED-DEMO`.
+
+```powershell
+Get-Content .\scripts\seed-demo.sql | docker exec -i convecsa-erp-postgres-1 psql -U postgres -d convecsa
+Get-Content .\scripts\seed-demo-limpiar.sql | docker exec -i convecsa-erp-postgres-1 psql -U postgres -d convecsa
+```
+
+Si Postgres corre en el host:
+
+```powershell
+psql -U postgres -d convecsa -f .\scripts\seed-demo.sql
+```
+
 ### Produccion local
 
 ```powershell

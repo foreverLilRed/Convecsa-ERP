@@ -119,6 +119,12 @@ export type BoletaEnvioResumen = {
   detalles: string[]
 }
 
+export type PlanillaImportResumen = {
+  aplicadas: number
+  errores: number
+  detalles: string[]
+}
+
 export type NominaDocumentoConfiguracion = {
   razonSocial: string
   ruc: string

@@ -143,6 +143,10 @@ const inputClass =
         <div class="flex flex-wrap items-center gap-1.5">
           <ul class="mr-1 hidden flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-700 lg:flex" aria-label="Leyenda de códigos">
             <li class="inline-flex items-center gap-1">
+              <span class="inline-flex h-4 w-4 items-center justify-center rounded border border-dashed border-slate-300 bg-white font-mono text-[9px] font-bold text-slate-400"></span>
+              Sin marcar
+            </li>
+            <li class="inline-flex items-center gap-1">
               <span class="inline-flex h-4 w-4 items-center justify-center rounded border border-[#bbf7d0] bg-[#dcfce7] font-mono text-[9px] font-bold text-[#15803d]">A</span>
               Asistió
             </li>

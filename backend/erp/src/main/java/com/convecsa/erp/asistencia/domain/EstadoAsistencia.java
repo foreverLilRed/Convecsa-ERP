@@ -4,5 +4,6 @@ public enum EstadoAsistencia {
     ASISTIO,
     FALTA,
     PERMISO,
-    DESCANSO
+    DESCANSO,
+    PENDIENTE
 }

@@ -23,23 +23,17 @@
 </head>
 <body>
   <div class="wrap">
-    <table class="iso-header">
-      <tr>
-        <td class="iso-logo">
-          <div style="font-size:16pt;font-weight:900;color:#1D4ED8;letter-spacing:-0.02em;">CONVECSA</div>
-        </td>
-        <td class="iso-title">
-          <div style="font-size:10pt;font-weight:800;color:#0F172A;letter-spacing:.02em;text-transform:uppercase;">{{empleador_razon}}</div>
-          <div style="font-size:11pt;font-weight:900;color:#1D4ED8;margin:2px 0;letter-spacing:-.01em;">MANUAL DE ORGANIZACIÓN Y FUNCIONES</div>
-          <div style="font-size:7.5pt;color:#64748B;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">Sistema de Gestión de Calidad (SGC)</div>
-        </td>
-        <td class="iso-meta">
-          <div style="border-bottom:1px solid #E2E8F0;margin-bottom:3px;"><strong>Código:</strong> CVSA-MOF</div>
-          <div style="border-bottom:1px solid #E2E8F0;margin-bottom:3px;"><strong>Versión:</strong> Rev. 00</div>
-          <div><strong>Fecha:</strong> {{fecha_firma}}</div>
-        </td>
-      </tr>
-    </table>
+    <header class="doc-hdr">
+      <div class="doc-hdr-row">
+        <div class="doc-hdr-empresa">
+          <strong>{{empleador_razon}}</strong>
+          <span>RUC {{empleador_ruc}}</span>
+          <span>{{empleador_domicilio}}</span>
+        </div>
+      </div>
+      <h1 class="doc-hdr-titulo">Manual de organización y funciones</h1>
+      <p class="doc-hdr-sub">Código CVSA-MOF · Rev. 00 · Fecha {{fecha_firma}}</p>
+    </header>
 
     <div style="page-break-inside:avoid;margin-bottom:24px;border:1px solid #D1D5DB;border-radius:8px;overflow:hidden;background:#fff;">
       <div style="background:#F8FAFC;padding:12px 16px;border-bottom:2px solid #1D4ED8;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">

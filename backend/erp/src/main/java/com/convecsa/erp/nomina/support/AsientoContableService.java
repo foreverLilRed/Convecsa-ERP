@@ -1,5 +1,6 @@
 package com.convecsa.erp.nomina.support;
 
+import com.convecsa.erp.common.documento.DocumentoEstilo;
 import com.convecsa.erp.contrato.entity.Contrato;
 import com.convecsa.erp.nomina.domain.CategoriaConcepto;
 import com.convecsa.erp.nomina.domain.CodigoConcepto;
@@ -133,24 +134,23 @@ public class AsientoContableService {
                     .append(monto(bloque.getTotalHaber())).append("</td></tr></tfoot></table></section>");
         }
 
-        String logo = empresa.getLogoDataUrl() == null
-                ? ""
-                : "<img class='logo' src='" + escape(empresa.getLogoDataUrl()) + "' alt='Logo' />";
         String periodo = Month.of(asiento.getMes()).getDisplayName(TextStyle.FULL, ES_PE) + " " + asiento.getAnio();
         String estado = asiento.isPreliminar() ? "PRELIMINAR · PERIODO EN BORRADOR" : "DEFINITIVO · PERIODO CERRADO";
+        String encabezado = DocumentoEstilo.encabezado(
+                empresa.getLogoDataUrl(),
+                escape(empresa.getRazonSocial()),
+                escape(empresa.getRuc()),
+                escape(empresa.getDomicilio()),
+                "Asiento contable de planilla");
         return """
                 <!DOCTYPE html>
                 <html xmlns='http://www.w3.org/1999/xhtml' lang='es'>
                 <head><meta charset='UTF-8' /><style>
-                @page { size: A4; margin: 18mm 14mm 17mm; }
                 * { box-sizing: border-box; }
-                body { font-family: Arial, sans-serif; color: #14213d; font-size: 9.5px; margin: 0; }
-                .header { width: 100%%; border-bottom: 2px solid #143b5d; padding-bottom: 10px; margin-bottom: 13px; }
-                .logo { width: 105px; max-height: 48px; object-fit: contain; margin-bottom: 6px; }
-                h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: .3px; }
-                .company { font-size: 11px; font-weight: bold; }
+                body { font-family: Arial, sans-serif; color: #14213d; font-size: 9.5px; margin: 0; background: #dbe4ee; }
+                .page { width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; }
                 .muted { color: #5f6b7a; line-height: 1.45; }
-                .badge { display: inline-block; margin-top: 7px; padding: 4px 8px; border: 1px solid #2e75a7; color: #143b5d; font-weight: bold; }
+                .badge { display: inline-block; margin-top: 7px; padding: 4px 8px; border: 1px solid #0052CC; color: #0052CC; font-weight: bold; }
                 .summary { width: 100%%; border-collapse: separate; border-spacing: 6px 0; margin: 0 -6px 14px; }
                 .summary td { background: #eef6fa; border: 1px solid #cce4ef; padding: 8px; width: 25%%; }
                 .summary span { display: block; color: #637381; font-size: 8px; text-transform: uppercase; }
@@ -167,17 +167,16 @@ public class AsientoContableService {
                 .ok { color: #17643a; }
                 .note { margin-top: 12px; padding-top: 8px; border-top: 1px solid #cdd6df; font-size: 8px; color: #66788a; line-height: 1.45; }
                 </style></head><body>
-                <div class='header'>%s<div class='company'>%s · RUC %s</div><div class='muted'>%s</div>
-                <h1>Asiento contable de planilla</h1><div class='muted'>Periodo: %s · %d trabajadores</div><div class='badge'>%s</div></div>
+                <div class='page'>%s
+                <div class='muted'>Periodo: %s · %d trabajadores</div><div class='badge'>%s</div>
                 <table class='summary'><tr><td><span>Haberes</span><strong>S/ %s</strong></td>
                 <td><span>Descuentos</span><strong>S/ %s</strong></td><td><span>Aportes empleador</span><strong>S/ %s</strong></td>
                 <td><span>Neto por pagar</span><strong>S/ %s</strong></td></tr></table>
                 %s
                 <div class='grand'>Total general: Debe S/ %s &#160;·&#160; Haber S/ %s &#160;·&#160; <span class='ok'>Diferencia S/ %s</span></div>
                 <div class='note'>Base PCGE: cuentas 62, 40, 41, 46 y 79. Las cuentas analíticas 92, 94 y 95 usadas para destino deben adecuarse al plan de cuentas interno de la empresa. Los descuentos manuales no identificados y seguros pendientes se agrupan en la 4699 para revisión contable.</div>
-                </body></html>
-                """.formatted(logo, escape(empresa.getRazonSocial()), escape(empresa.getRuc()),
-                escape(empresa.getDomicilio()), escape(periodo), asiento.getCantidadTrabajadores(), estado,
+                </div></body></html>
+                """.formatted(encabezado, escape(periodo), asiento.getCantidadTrabajadores(), estado,
                 monto(asiento.getTotalHaberes()), monto(asiento.getTotalDescuentos()),
                 monto(asiento.getTotalAportesEmpleador()), monto(asiento.getTotalNeto()), bloques,
                 monto(asiento.getTotalDebe()), monto(asiento.getTotalHaber()), monto(asiento.getDiferencia()));

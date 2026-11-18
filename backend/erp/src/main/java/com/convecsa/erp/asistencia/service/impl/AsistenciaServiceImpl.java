@@ -161,13 +161,15 @@ public class AsistenciaServiceImpl implements InterfazAsistenciaService {
                 registro.setPersona(persona);
                 registro.setContrato(contrato);
                 registro.setFecha(fecha);
-                CodigoTareo codigo = estaDeVacaciones(
-                        vacacionesPorPersona.getOrDefault(persona.getId(), List.of()), fecha)
-                        ? CodigoTareo.VAC
-                        : codigoInicial(fecha, laborables, noLaborables);
+                boolean vacaciones = estaDeVacaciones(
+                        vacacionesPorPersona.getOrDefault(persona.getId(), List.of()), fecha);
+                CodigoTareo codigo = vacaciones ? CodigoTareo.VAC : CodigoTareo.SM;
                 registro.setCodigo(codigo);
-                registro.setHorasEsperadas(codigo == CodigoTareo.A ? esperado : BigDecimal.ZERO);
-                registro.setHorasTrabajadas(codigo == CodigoTareo.A ? esperado : BigDecimal.ZERO);
+                boolean jornada = !vacaciones
+                        && laborables.contains(fecha)
+                        && !noLaborables.contains(fecha);
+                registro.setHorasEsperadas(jornada ? esperado : BigDecimal.ZERO);
+                registro.setHorasTrabajadas(BigDecimal.ZERO);
                 registro.setEstado(estadoPorCodigo(codigo));
                 registroRepository.save(registro);
             }
@@ -413,13 +415,14 @@ public class AsistenciaServiceImpl implements InterfazAsistenciaService {
             case A, TF, TD -> EstadoAsistencia.ASISTIO;
             case D, F -> EstadoAsistencia.DESCANSO;
             case FI -> EstadoAsistencia.FALTA;
+            case SM -> EstadoAsistencia.PENDIENTE;
             default -> EstadoAsistencia.PERMISO;
         };
     }
 
     private static boolean bloqueaHoras(CodigoTareo codigo) {
         return switch (codigo) {
-            case D, F, DM, SIT, MAT_PRE, MAT_POST, VAC, VAC_COMP, LCG, LSG, PAT, FI -> true;
+            case D, F, DM, SIT, MAT_PRE, MAT_POST, VAC, VAC_COMP, LCG, LSG, PAT, FI, SM -> true;
             default -> false;
         };
     }

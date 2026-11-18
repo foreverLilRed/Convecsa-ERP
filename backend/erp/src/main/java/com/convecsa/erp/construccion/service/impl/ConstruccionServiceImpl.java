@@ -661,6 +661,7 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
         if (periodo.getEstado() == EstadoPeriodoCc.CERRADO) {
             return toPeriodoDto(periodo, boletaCcRepository.findByPeriodoIdOrderByIdAsc(periodoId).size());
         }
+        exigirTareoCompleto(periodo);
         if (boletaCcRepository.findByPeriodoIdOrderByIdAsc(periodoId).isEmpty()) {
             throw new IllegalArgumentException("Liquide la planilla antes de cerrar el periodo");
         }
@@ -721,6 +722,7 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
         PeriodoCc periodo = buscarPeriodo(proyectoId, periodoId);
         exigirBorrador(periodo);
         asegurarTareoInicial(periodo);
+        exigirTareoCompleto(periodo);
         CcParametros parametros = toParametros(parametrosVigentes(periodo.getFechaHasta().getYear()))
                 .toBuilder()
                 .sctrSalud(nz(periodo.getProyecto().getTasaSctrSalud()))
@@ -967,18 +969,10 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
         dia.setPeriodo(periodo);
         dia.setPersona(persona);
         dia.setFecha(fecha);
-        DayOfWeek dow = fecha.getDayOfWeek();
-        if (dow == DayOfWeek.SUNDAY) {
-            dia.setCodigo(CodigoTareoCc.DSC);
-            dia.setHorasOrd(BigDecimal.ZERO);
-            dia.setMovilidad(false);
-            dia.setBae(false);
-        } else {
-            dia.setCodigo(CodigoTareoCc.LAB);
-            dia.setHorasOrd(dow == DayOfWeek.SATURDAY ? parametros.getJornadaSabado() : parametros.getJornadaLv());
-            dia.setMovilidad(true);
-            dia.setBae(contratoCc.getEspecialidadBae() != null && !contratoCc.getEspecialidadBae().isBlank());
-        }
+        dia.setCodigo(CodigoTareoCc.SM);
+        dia.setHorasOrd(BigDecimal.ZERO);
+        dia.setMovilidad(false);
+        dia.setBae(false);
         return dia;
     }
 
@@ -1026,7 +1020,7 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
             he60 = he60.add(nz(dia.getHe60()));
             he100 = he100.add(nz(dia.getHe100()));
             pisos = Math.max(pisos, dia.getPisos());
-            CodigoTareoCc codigo = dia.getCodigo() == null ? CodigoTareoCc.LAB : dia.getCodigo();
+            CodigoTareoCc codigo = dia.getCodigo() == null ? CodigoTareoCc.SM : dia.getCodigo();
             BigDecimal horas = nz(dia.getHorasOrd());
             boolean laborable = codigo == CodigoTareoCc.LAB && horas.compareTo(BigDecimal.ZERO) > 0;
             if (dia.getFecha().getDayOfWeek() != DayOfWeek.SUNDAY && codigo == CodigoTareoCc.LAB) {
@@ -1055,6 +1049,8 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
                     if (laborable) {
                         diasLab++;
                     }
+                }
+                case SM -> {
                 }
             }
             if (laborable || codigo == CodigoTareoCc.FE) {
@@ -1438,11 +1434,31 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
         }
     }
 
+    private void exigirTareoCompleto(PeriodoCc periodo) {
+        List<TareoCcDia> pendientes = tareoCcDiaRepository
+                .findByPeriodoIdOrderByPersonaIdAscFechaAsc(periodo.getId())
+                .stream()
+                .filter(dia -> dia.getCodigo() == CodigoTareoCc.SM)
+                .toList();
+        if (pendientes.isEmpty()) {
+            return;
+        }
+        String quien = pendientes.stream()
+                .map(dia -> dia.getPersona().getApellidos() + " " + dia.getPersona().getNombres())
+                .distinct()
+                .limit(3)
+                .collect(Collectors.joining(", "));
+        throw new IllegalArgumentException(
+                "Hay " + pendientes.size() + " días de tareo sin marcar"
+                        + (quien.isBlank() ? "" : " (" + quien + ")")
+                        + ". Complete el parte diario antes de liquidar o cerrar.");
+    }
+
     private static void aplicarFila(TareoCcDia dia, TareoCcDiaDTO fila) {
         dia.setHorasOrd(nz(fila.getHorasOrd()));
         dia.setHe60(nz(fila.getHe60()));
         dia.setHe100(nz(fila.getHe100()));
-        dia.setCodigo(fila.getCodigo() == null ? CodigoTareoCc.LAB : fila.getCodigo());
+        dia.setCodigo(fila.getCodigo() == null ? CodigoTareoCc.SM : fila.getCodigo());
         dia.setAltura(fila.isAltura());
         dia.setAltitud(fila.isAltitud());
         dia.setAgua(fila.isAgua());

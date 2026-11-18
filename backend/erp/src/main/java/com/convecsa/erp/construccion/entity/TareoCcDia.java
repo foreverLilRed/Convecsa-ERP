@@ -52,7 +52,7 @@ public class TareoCcDia {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
-    private CodigoTareoCc codigo = CodigoTareoCc.LAB;
+    private CodigoTareoCc codigo = CodigoTareoCc.SM;
 
     @Column(nullable = false)
     private boolean altura;

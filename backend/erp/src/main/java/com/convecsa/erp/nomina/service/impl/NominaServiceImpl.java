@@ -32,6 +32,7 @@ import com.convecsa.erp.nomina.dto.PeriodoNominaDTO;
 import com.convecsa.erp.nomina.dto.PeriodoNominaRequest;
 import com.convecsa.erp.nomina.dto.NominaDocumentoConfiguracionDTO;
 import com.convecsa.erp.nomina.dto.NominaDocumentoConfiguracionRequest;
+import com.convecsa.erp.nomina.dto.PlanillaImportResumenDTO;
 import com.convecsa.erp.nomina.entity.BoletaEnvioCorreo;
 import com.convecsa.erp.nomina.entity.BoletaConcepto;
 import com.convecsa.erp.nomina.entity.BoletaPago;
@@ -50,6 +51,9 @@ import com.convecsa.erp.nomina.support.AsientoContableService;
 import com.convecsa.erp.nomina.support.BoletaCorreoService;
 import com.convecsa.erp.nomina.support.BoletaPdfService;
 import com.convecsa.erp.nomina.support.CalculoNominaService;
+import com.convecsa.erp.nomina.support.PlanillaExcelExporter;
+import com.convecsa.erp.nomina.support.PlanillaExcelFila;
+import com.convecsa.erp.nomina.support.PlanillaExcelParser;
 import com.convecsa.erp.onboarding.support.OnboardingHtmlPacket;
 import com.convecsa.erp.persona.entity.Persona;
 import com.convecsa.erp.persona.entity.PersonaCuentaBancaria;
@@ -61,6 +65,8 @@ import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -87,6 +93,11 @@ public class NominaServiceImpl implements InterfazNominaService {
     private final AsientoContableService asientoContableService;
     private final NominaDocumentoConfiguracionRepository documentoConfiguracionRepository;
     private final BoletaEnvioCorreoRepository boletaEnvioCorreoRepository;
+    private final PlanillaExcelExporter planillaExcelExporter;
+    private final PlanillaExcelParser planillaExcelParser;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Override
     @Transactional(readOnly = true)
@@ -133,6 +144,7 @@ public class NominaServiceImpl implements InterfazNominaService {
     public PeriodoNominaDTO generarBoletas(Long periodoId) {
         PeriodoNomina periodo = cargarPeriodo(periodoId);
         asegurarBorrador(periodo);
+        exigirAsistenciaCompleta(periodo);
         YearMonth yearMonth = YearMonth.of(periodo.getAnio(), periodo.getMes());
         LocalDate inicio = yearMonth.atDay(1);
         LocalDate fin = yearMonth.atEndOfMonth();
@@ -197,6 +209,7 @@ public class NominaServiceImpl implements InterfazNominaService {
     public PeriodoNominaDTO cerrarPeriodo(Long periodoId) {
         PeriodoNomina periodo = cargarPeriodo(periodoId);
         asegurarBorrador(periodo);
+        exigirAsistenciaCompleta(periodo);
         List<BoletaPago> boletas = boletaPagoRepository.findByPeriodoId(periodo.getId());
         if (boletas.isEmpty()) {
             throw new IllegalArgumentException("No se puede cerrar un periodo sin boletas");
@@ -233,29 +246,57 @@ public class NominaServiceImpl implements InterfazNominaService {
     public BoletaPagoDTO actualizarBoleta(Long id, BoletaUpdateRequest request) {
         BoletaPago boleta = cargarBoleta(id);
         asegurarBoletaEditable(boleta);
-        Afp afp = afpRepository.findById(request.getAfpId())
-                .orElseThrow(() -> new IllegalArgumentException("AFP inválida"));
-        boleta.setDiasTrabajados(request.getDiasTrabajados());
-        boleta.setAplicaAsigFamiliar(Boolean.TRUE.equals(request.getAplicaAsigFamiliar()));
-        boleta.setAfp(afp);
-        boleta.getConceptos().removeIf(concepto -> concepto.getOrigen() == OrigenConcepto.MANUAL);
-        List<BoletaConceptoExtraRequest> extras = request.getExtras() == null ? List.of() : request.getExtras();
-        for (BoletaConceptoExtraRequest extra : extras) {
-            if (extra.getCategoria() == null || extra.getLabel() == null || extra.getLabel().isBlank()) {
-                throw new IllegalArgumentException("Cada concepto extra requiere categoría y nombre");
-            }
-            BoletaConcepto concepto = new BoletaConcepto();
-            concepto.setCategoria(extra.getCategoria());
-            concepto.setCodigo(CodigoConcepto.EXTRA);
-            concepto.setLabel(extra.getLabel().trim());
-            concepto.setMonto(extra.getMonto() == null ? BigDecimal.ZERO : extra.getMonto());
-            concepto.setOrden(boleta.getConceptos().size() + 1);
-            concepto.setOrigen(OrigenConcepto.MANUAL);
-            boleta.addConcepto(concepto);
-        }
-        calculoNominaService.calcular(boleta);
+        aplicarActualizacionBoleta(boleta, request);
         boletaPagoRepository.saveAndFlush(boleta);
         return toBoletaDto(boleta);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] exportarPlanillaExcel(Long periodoId) {
+        PeriodoNomina periodo = cargarPeriodo(periodoId);
+        return planillaExcelExporter.exportar(periodo, boletaPagoRepository.findByPeriodoId(periodo.getId()));
+    }
+
+    @Override
+    @Transactional
+    public PlanillaImportResumenDTO importarPlanillaExcel(Long periodoId, byte[] contenido, String nombreOriginal) {
+        PeriodoNomina periodo = cargarPeriodo(periodoId);
+        asegurarBorrador(periodo);
+        List<PlanillaExcelFila> filas = planillaExcelParser.parse(contenido, nombreOriginal);
+        List<BoletaPago> boletas = boletaPagoRepository.findByPeriodoId(periodo.getId());
+        Map<String, BoletaPago> porDni = new LinkedHashMap<>();
+        for (BoletaPago boleta : boletas) {
+            porDni.putIfAbsent(normalizarDni(boleta.getPersona().getNumeroDocumento()), boleta);
+        }
+        List<Afp> catalogoAfp = afpRepository.findByActivoTrueOrderByIdAsc();
+        int aplicadas = 0;
+        int errores = 0;
+        List<String> detalles = new ArrayList<>();
+        for (PlanillaExcelFila fila : filas) {
+            BoletaPago boleta = null;
+            try {
+                if (fila.getError() != null) {
+                    throw new IllegalArgumentException(fila.getError());
+                }
+                boleta = porDni.get(normalizarDni(fila.getDni()));
+                if (boleta == null) {
+                    throw new IllegalArgumentException("No hay boleta para DNI " + fila.getDni());
+                }
+                asegurarBoletaEditable(boleta);
+                BoletaUpdateRequest request = toUpdateRequest(fila, boleta, catalogoAfp);
+                aplicarActualizacionBoleta(boleta, request);
+                aplicadas++;
+            } catch (Exception exception) {
+                if (boleta != null && entityManager.contains(boleta)) {
+                    entityManager.refresh(boleta);
+                }
+                errores++;
+                String mensaje = exception.getMessage() == null ? "Error al aplicar la fila" : exception.getMessage();
+                detalles.add("Fila " + fila.getFilaExcel() + ": " + mensaje);
+            }
+        }
+        return new PlanillaImportResumenDTO(aplicadas, errores, detalles);
     }
 
     @Override
@@ -482,11 +523,89 @@ public class NominaServiceImpl implements InterfazNominaService {
         }
     }
 
+    private void exigirAsistenciaCompleta(PeriodoNomina periodo) {
+        YearMonth yearMonth = YearMonth.of(periodo.getAnio(), periodo.getMes());
+        List<AsistenciaRegistro> pendientes = asistenciaRegistroRepository
+                .findByFechaBetweenOrderByPersonaApellidosAscPersonaNombresAscFechaAsc(
+                        yearMonth.atDay(1), yearMonth.atEndOfMonth())
+                .stream()
+                .filter(registro -> registro.getCodigo() == CodigoTareo.SM)
+                .toList();
+        if (pendientes.isEmpty()) {
+            return;
+        }
+        String quien = pendientes.stream()
+                .map(registro -> registro.getPersona().getApellidos() + " " + registro.getPersona().getNombres())
+                .distinct()
+                .limit(3)
+                .reduce((a, b) -> a + ", " + b)
+                .orElse("");
+        throw new IllegalArgumentException(
+                "Hay " + pendientes.size() + " días de asistencia sin marcar"
+                        + (quien.isBlank() ? "" : " (" + quien + ")")
+                        + ". Complete el tareo antes de generar o cerrar la planilla.");
+    }
+
     private static void asegurarBoletaEditable(BoletaPago boleta) {
         if (boleta.getPeriodo().getEstado() != EstadoPeriodoNomina.BORRADOR
                 || boleta.getEstado() != EstadoBoletaPago.BORRADOR) {
             throw new IllegalArgumentException("La boleta no se puede editar porque el periodo está cerrado");
         }
+    }
+
+    private void aplicarActualizacionBoleta(BoletaPago boleta, BoletaUpdateRequest request) {
+        if (request.getDiasTrabajados() == null || request.getDiasTrabajados() < 0 || request.getDiasTrabajados() > 30) {
+            throw new IllegalArgumentException("Días trabajados inválidos");
+        }
+        Afp afp = afpRepository.findById(request.getAfpId())
+                .orElseThrow(() -> new IllegalArgumentException("AFP inválida"));
+        boleta.setDiasTrabajados(request.getDiasTrabajados());
+        boleta.setAplicaAsigFamiliar(Boolean.TRUE.equals(request.getAplicaAsigFamiliar()));
+        boleta.setAfp(afp);
+        boleta.getConceptos().removeIf(concepto -> concepto.getOrigen() == OrigenConcepto.MANUAL);
+        List<BoletaConceptoExtraRequest> extras = request.getExtras() == null ? List.of() : request.getExtras();
+        for (BoletaConceptoExtraRequest extra : extras) {
+            if (extra.getCategoria() == null || extra.getLabel() == null || extra.getLabel().isBlank()) {
+                throw new IllegalArgumentException("Cada concepto extra requiere categoría y nombre");
+            }
+            BoletaConcepto concepto = new BoletaConcepto();
+            concepto.setCategoria(extra.getCategoria());
+            concepto.setCodigo(CodigoConcepto.EXTRA);
+            concepto.setLabel(extra.getLabel().trim());
+            concepto.setMonto(extra.getMonto() == null ? BigDecimal.ZERO : extra.getMonto());
+            concepto.setOrden(boleta.getConceptos().size() + 1);
+            concepto.setOrigen(OrigenConcepto.MANUAL);
+            boleta.addConcepto(concepto);
+        }
+        calculoNominaService.calcular(boleta);
+    }
+
+    private static BoletaUpdateRequest toUpdateRequest(PlanillaExcelFila fila, BoletaPago boleta, List<Afp> catalogoAfp) {
+        BoletaUpdateRequest request = new BoletaUpdateRequest();
+        request.setDiasTrabajados(fila.getDiasTrabajados() == null ? boleta.getDiasTrabajados() : fila.getDiasTrabajados());
+        request.setAplicaAsigFamiliar(
+                fila.getAplicaAsigFamiliar() == null ? boleta.isAplicaAsigFamiliar() : fila.getAplicaAsigFamiliar());
+        request.setAfpId(resolverAfp(fila.getAfp(), boleta.getAfp(), catalogoAfp).getId());
+        request.setExtras(fila.getExtras());
+        return request;
+    }
+
+    private static Afp resolverAfp(String valor, Afp actual, List<Afp> catalogo) {
+        if (valor == null || valor.isBlank()) {
+            if (actual == null) {
+                throw new IllegalArgumentException("AFP inválida");
+            }
+            return actual;
+        }
+        String needle = valor.trim();
+        return catalogo.stream()
+                .filter(afp -> afp.getCodigo().equalsIgnoreCase(needle) || afp.getLabel().equalsIgnoreCase(needle))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("AFP inválida: " + valor));
+    }
+
+    private static String normalizarDni(String valor) {
+        return valor == null ? "" : valor.trim();
     }
 
     private PeriodoNominaDTO toPeriodoDto(PeriodoNomina periodo) {
@@ -570,7 +689,10 @@ public class NominaServiceImpl implements InterfazNominaService {
         boleta.getConceptos().removeIf(concepto -> concepto.getOrigen() == OrigenConcepto.TAREO);
         List<AsistenciaRegistro> registros = asistenciaRegistroRepository
                 .findByPersonaIdAndFechaBetweenOrderByFechaAsc(boleta.getPersona().getId(), inicio, fin);
-        long descuentosDia = registros.stream()
+        List<AsistenciaRegistro> computables = registros.stream()
+                .filter(registro -> registro.getCodigo() != CodigoTareo.SM)
+                .toList();
+        long descuentosDia = computables.stream()
                 .map(AsistenciaRegistro::getCodigo)
                 .filter(codigo -> codigo == CodigoTareo.FI || codigo == CodigoTareo.LSG)
                 .count();
@@ -578,9 +700,9 @@ public class NominaServiceImpl implements InterfazNominaService {
 
         BigDecimal valorHora = boleta.getContrato().getSueldo()
                 .divide(new BigDecimal("240"), 8, java.math.RoundingMode.HALF_UP);
-        int extras25 = registros.stream().mapToInt(AsistenciaRegistro::getMinutosExtras25).sum();
-        int extras35 = registros.stream().mapToInt(AsistenciaRegistro::getMinutosExtras35).sum();
-        int tardanzas = registros.stream().mapToInt(AsistenciaRegistro::getMinutosTardanza).sum();
+        int extras25 = computables.stream().mapToInt(AsistenciaRegistro::getMinutosExtras25).sum();
+        int extras35 = computables.stream().mapToInt(AsistenciaRegistro::getMinutosExtras35).sum();
+        int tardanzas = computables.stream().mapToInt(AsistenciaRegistro::getMinutosTardanza).sum();
         agregarTareo(boleta, CategoriaConcepto.HABER, "Horas extras 25% (" + extras25 + " min)",
                 valorHora.multiply(BigDecimal.valueOf(extras25)).divide(new BigDecimal("60"), 2, java.math.RoundingMode.HALF_UP)
                         .multiply(new BigDecimal("1.25")));

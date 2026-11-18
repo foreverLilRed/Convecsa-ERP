@@ -1,5 +1,6 @@
 package com.convecsa.erp.onboarding.support;
 
+import com.convecsa.erp.common.documento.DocumentoEstilo;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,13 +19,18 @@ public final class OnboardingHtmlPacket {
                 background: #fff !important;
                 background-color: #fff !important;
               }
-              .pg, .page, .page-wrap, .onboarding-page, .doc-card, .wrap {
+              .pg, .page, .page-wrap, .onboarding-page, .doc-card, .wrap, .sheet-wrapper, table.sheet {
                 height: auto !important;
                 max-height: none !important;
                 overflow: visible !important;
                 background: #fff !important;
                 background-color: #fff !important;
+                border-radius: 0 !important;
               }
+              .pg, .page-wrap, .wrap, .sheet-wrapper, .page-inner {
+                padding: 18mm 20mm 15mm !important;
+              }
+              .page-wrap > .doc-card { padding: 0 !important; }
               .onboarding-page { page-break-after: always; break-after: page; }
               .onboarding-page:last-child { page-break-after: auto; break-after: auto; }
               *, *::before, *::after {
@@ -114,20 +120,40 @@ public final class OnboardingHtmlPacket {
         if (html == null || html.isBlank()) {
             return "";
         }
-        int cierreHead = html.toLowerCase().lastIndexOf("</head>");
-        if (cierreHead >= 0) {
-            return html.substring(0, cierreHead) + ESTILO_PAGINACION + html.substring(cierreHead);
+        String conHead = asegurarHead(html);
+        String conBase = inyectarTrasAperturaHead(conHead, DocumentoEstilo.ESTILO_BASE);
+        return inyectarAntesDeCierreHead(conBase, ESTILO_PAGINACION);
+    }
+
+    private static String asegurarHead(String html) {
+        if (html.toLowerCase().contains("<head")) {
+            return html;
         }
         int htmlOpen = html.toLowerCase().indexOf("<html");
         if (htmlOpen >= 0) {
             int tagEnd = html.indexOf('>', htmlOpen);
             if (tagEnd >= 0) {
-                return html.substring(0, tagEnd + 1)
-                        + "<head>" + ESTILO_PAGINACION + "</head>"
-                        + html.substring(tagEnd + 1);
+                return html.substring(0, tagEnd + 1) + "<head></head>" + html.substring(tagEnd + 1);
             }
         }
-        return "<html><head>" + ESTILO_PAGINACION + "</head><body>" + html + "</body></html>";
+        return "<html><head></head><body>" + html + "</body></html>";
+    }
+
+    private static String inyectarTrasAperturaHead(String html, String fragmento) {
+        Matcher matcher = Pattern.compile("(?i)<head[^>]*>").matcher(html);
+        if (matcher.find()) {
+            int fin = matcher.end();
+            return html.substring(0, fin) + fragmento + html.substring(fin);
+        }
+        return fragmento + html;
+    }
+
+    private static String inyectarAntesDeCierreHead(String html, String fragmento) {
+        int cierreHead = html.toLowerCase().lastIndexOf("</head>");
+        if (cierreHead >= 0) {
+            return html.substring(0, cierreHead) + fragmento + html.substring(cierreHead);
+        }
+        return html + fragmento;
     }
 
     static String estilosDe(String html) {

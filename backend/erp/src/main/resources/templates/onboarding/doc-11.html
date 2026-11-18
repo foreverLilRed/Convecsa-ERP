@@ -32,8 +32,16 @@
 <body>
   <div class="page">
     <div class="page-inner">
-      <div class="logo-area">CONVECSA</div>
-      <div class="doc-title">CERTIFICADO DE TRABAJO</div>
+      <header class="doc-hdr">
+        <div class="doc-hdr-row">
+          <div class="doc-hdr-empresa">
+            <strong>{{empleador_razon}}</strong>
+            <span>RUC {{empleador_ruc}}</span>
+            <span>{{empleador_domicilio}}</span>
+          </div>
+        </div>
+        <h1 class="doc-hdr-titulo">Certificado de trabajo</h1>
+      </header>
       <p class="saludo">A QUIEN CORRESPONDA:</p>
       <p class="body-text">Por medio de la presente, <strong>{{empleador_razon}}</strong>, con RUC Nº <strong>{{empleador_ruc}}</strong> y domicilio fiscal en {{empleador_domicilio}}, certifica que el Sr. <strong>{{trabajador_nombres}} {{trabajador_apellidos}}</strong>, identificado con DNI Nº <strong>{{trabajador_dni}}</strong>, ha laborado para nuestra empresa desde el <strong>{{fecha_inicio}}</strong> hasta el <strong>{{fecha_fin}}</strong>.</p>
       <p class="body-text">Durante dicho período, desempeñó el cargo de <strong>{{cargo}}</strong>, en el proyecto <strong>{{proyecto}}</strong>, demostrando en todo momento un alto nivel de eficiencia, responsabilidad, puntualidad, honestidad y compromiso profesional en el cumplimiento de las labores asignadas.</p>
