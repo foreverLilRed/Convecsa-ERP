@@ -3,44 +3,46 @@
 
 BEGIN;
 
-WITH personas AS (
-    INSERT INTO persona (
-        apellidos, nombres, tipo_documento, numero_documento, fecha_nacimiento,
-        fecha_emision_dni, fecha_caducidad_dni, correo, grado_instruccion,
-        direccion, departamento, provincia, distrito, genero, tipo_comision_afp,
-        activo, fecha_vigencia_emo, aptitud_medica, contacto_emergencia_nombre,
-        contacto_emergencia_telefono, contacto_emergencia_parentesco
-    )
-    SELECT
-        'DEMO APELLIDO ' || lpad(g::text, 2, '0'),
-        'NOMBRE ' || lpad(g::text, 2, '0'),
-        'DNI',
-        (90000000 + g)::text,
-        DATE '1990-01-01' + (g || ' months')::interval,
-        DATE '2018-01-15',
-        DATE '2030-01-15',
-        'demo' || lpad(g::text, 2, '0') || '@convecsa.pe',
-        'SECUNDARIA',
-        'Calle Demo ' || g || ', San Borja',
-        'Lima',
-        'Lima',
-        'San Borja',
-        CASE WHEN g % 2 = 0 THEN 'FEMENINO' ELSE 'MASCULINO' END,
-        'FLUJO',
-        TRUE,
-        DATE '2027-06-30',
-        'APTO',
-        'Contacto Demo ' || g,
-        '999000' || lpad(g::text, 3, '0'),
-        'PADRE'
-    FROM generate_series(1, 40) AS g
-    ON CONFLICT (tipo_documento, numero_documento) DO NOTHING
-    RETURNING id, numero_documento
+INSERT INTO persona (
+    apellidos, nombres, tipo_documento, numero_documento, fecha_nacimiento,
+    fecha_emision_dni, fecha_caducidad_dni, correo, grado_instruccion,
+    direccion, departamento, provincia, distrito, genero, tipo_comision_afp,
+    activo, fecha_vigencia_emo, aptitud_medica, contacto_emergencia_nombre,
+    contacto_emergencia_telefono, contacto_emergencia_parentesco
 )
+SELECT
+    'DEMO APELLIDO ' || lpad(g::text, 2, '0'),
+    'NOMBRE ' || lpad(g::text, 2, '0'),
+    'DNI',
+    (90000000 + g)::text,
+    DATE '1990-01-01' + (g || ' months')::interval,
+    DATE '2018-01-15',
+    DATE '2030-01-15',
+    'demo' || lpad(g::text, 2, '0') || '@convecsa.pe',
+    'SECUNDARIA',
+    'Calle Demo ' || g || ', San Borja',
+    'Lima',
+    'Lima',
+    'San Borja',
+    CASE WHEN g % 2 = 0 THEN 'FEMENINO' ELSE 'MASCULINO' END,
+    'FLUJO',
+    TRUE,
+    DATE '2027-06-30',
+    'APTO',
+    'Contacto Demo ' || g,
+    '999000' || lpad(g::text, 3, '0'),
+    'PADRE'
+FROM generate_series(1, 40) AS g
+ON CONFLICT (tipo_documento, numero_documento) DO NOTHING;
+
 INSERT INTO persona_celular (persona_id, numero)
-SELECT id, '999111' || right(numero_documento, 3)
-FROM personas
-ON CONFLICT DO NOTHING;
+SELECT p.id, '999111' || right(p.numero_documento, 3)
+FROM persona p
+WHERE p.tipo_documento = 'DNI'
+  AND p.numero_documento BETWEEN '90000001' AND '90000040'
+  AND NOT EXISTS (
+      SELECT 1 FROM persona_celular pc WHERE pc.persona_id = p.id
+  );
 
 INSERT INTO contrato (
     titulo, categoria_contrato_id, persona_id, fecha_inicio, fecha_fin,
