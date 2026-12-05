@@ -176,7 +176,25 @@ export function useAsistenciaPlanilla(options: UseAsistenciaPlanillaOptions = {}
     } else if (codigo === 'A' && Number(horas) === 0) {
       horas = String(esperado)
     }
-    markEdit(registro, horas, estadoDe(registro), codigo, esperado)
+    markEdit(registro, horas, estadoParaCodigo(codigo), codigo, esperado)
+  }
+
+  function estadoParaCodigo(codigo: CodigoTareo): EstadoAsistencia {
+    switch (codigo) {
+      case 'A':
+      case 'TF':
+      case 'TD':
+        return 'ASISTIO'
+      case 'D':
+      case 'F':
+        return 'DESCANSO'
+      case 'FI':
+        return 'FALTA'
+      case 'SM':
+        return 'PENDIENTE'
+      default:
+        return 'PERMISO'
+    }
   }
 
   function markEdit(

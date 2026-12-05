@@ -22,6 +22,10 @@ public class CcParametros {
     private final BigDecimal cts;
     private final BigDecimal he60Factor;
     private final BigDecimal he100Factor;
+    /** Horas del tramo al 60% antes de pasar al 100%. */
+    private final BigDecimal he60Limite;
+    /** Tope de horas extras por día y trabajador. */
+    private final BigDecimal heTopeDia;
     private final BigDecimal alturaTramo;
     private final BigDecimal altitudDia;
     private final BigDecimal cotaCeroDia;

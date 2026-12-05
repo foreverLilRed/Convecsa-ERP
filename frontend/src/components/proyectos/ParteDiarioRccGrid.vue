@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { EllipsisVerticalIcon } from '@lucide/vue'
 import { onClickOutside } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import PressRing from '@/components/common/PressRing.vue'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useLongPress } from '@/composables/useLongPress'
 import {
   Table,
   TableBody,
@@ -159,6 +159,7 @@ const diasPendientes = computed(
 
 function codigoBadgeClass(codigo: CodigoTareoCc): string {
   if (codigo === 'SM') return 'border-dashed border-slate-300 bg-white text-slate-400'
+  if (codigo === 'LAB') return 'border-emerald-200 bg-emerald-50 text-emerald-800'
   if (codigo === 'F') return 'border-red-200 bg-red-100 text-red-800'
   if (codigo === 'DSC') return 'border-slate-300 bg-slate-200 text-slate-700'
   if (codigo === 'FE') return 'border-amber-200 bg-amber-100 text-amber-900'
@@ -189,8 +190,49 @@ function fmtHoras(valor: number, vacioGuion = false): string {
   return `${valor.toLocaleString('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}h`
 }
 
-function setHoras(dia: TareoCcDia, campo: 'horasOrd' | 'he60' | 'he100', valor: string | number) {
+function setHoras(dia: TareoCcDia, campo: 'horasOrd', valor: string | number) {
   dia[campo] = Number(valor) || 0
+}
+
+function redondearHoras(valor: number): number {
+  return Math.round(valor * 100) / 100
+}
+
+/** Reparte el total de horas extras: primeras horas al 60 % y el resto al 100 %. */
+function repartirHorasExtras(total: number, limite60: number): { he60: number; he100: number } {
+  const he60 = redondearHoras(Math.min(total, limite60))
+  return { he60, he100: redondearHoras(Math.max(0, total - he60)) }
+}
+
+function totalHorasExtras(dia: TareoCcDia): number {
+  return redondearHoras(Number(dia.he60 || 0) + Number(dia.he100 || 0))
+}
+
+function setHorasExtras(dia: TareoCcDia, valor: string | number) {
+  const limite = Number(props.grilla.heTopeDia) || 4
+  const total = redondearHoras(Math.min(Math.max(Number(valor) || 0, 0), limite))
+  const { he60, he100 } = repartirHorasExtras(total, Number(props.grilla.he60Limite) || 2)
+  dia.he60 = he60
+  dia.he100 = he100
+}
+
+function horasExtrasBloqueadas(dia: TareoCcDia): boolean {
+  return dia.codigo !== 'LAB' || Number(dia.horasOrd) <= 0
+}
+
+function repartoLabel(dia: TareoCcDia): string {
+  const total = totalHorasExtras(dia)
+  if (total <= 0) {
+    return ''
+  }
+  return `${Number(dia.he60).toFixed(1)} / ${Number(dia.he100).toFixed(1)}`
+}
+
+function motivoSinHorasExtras(dia: TareoCcDia): string {
+  if (dia.codigo !== 'LAB') {
+    return 'Solo los días laborados admiten horas extras'
+  }
+  return 'Registre primero las horas ordinarias'
 }
 
 function onCodigoChange(dia: TareoCcDia, codigo: string) {
@@ -205,8 +247,8 @@ function onCodigoChange(dia: TareoCcDia, codigo: string) {
   }
 }
 
-async function abrirExtras(event: MouseEvent, dia: TareoCcDia) {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+async function abrirExtras(elemento: HTMLElement, dia: TareoCcDia) {
+  const rect = elemento.getBoundingClientRect()
   extrasDia.value = dia
   const panelAncho = 272
   const panelAlto = 360
@@ -218,18 +260,112 @@ async function abrirExtras(event: MouseEvent, dia: TareoCcDia) {
   await nextTick()
 }
 
+const gesto = useLongPress()
+const { progreso: progresoPulsacion, presionando: pulsacionActiva } = gesto
+
+/** Día que está siendo presionado, para dibujar el anillo. */
+const pulsando = ref<{ personaId: number; fecha: string } | null>(null)
+
+const CODIGOS_SIN_ROTACION: CodigoTareoCc[] = ['FE', 'LIC']
+
+const GESTOS_AYUDA =
+  'Clic: Labor, Falta o Descanso médico. Mantenga presionado para editar extras, banderas y código.'
+
+function siguienteCodigo(dia: TareoCcDia): CodigoTareoCc {
+  if (esDomingo(dia.fecha)) {
+    return dia.codigo === 'DSC' ? 'F' : 'DSC'
+  }
+  if (dia.codigo === 'LAB') {
+    return 'F'
+  }
+  if (dia.codigo === 'F') {
+    return 'DM'
+  }
+  return 'LAB'
+}
+
+function horasDeJornada(dia: TareoCcDia): number {
+  if (esDomingo(dia.fecha)) {
+    return 0
+  }
+  const diaSemana = fechaLocal(dia.fecha).getDay()
+  return diaSemana === 6 ? Number(props.grilla.jornadaSabado) : Number(props.grilla.jornadaLv)
+}
+
+function aplicarCodigoRapido(dia: TareoCcDia, codigo: CodigoTareoCc) {
+  const anterior = dia.codigo
+  onCodigoChange(dia, codigo)
+  if (codigo === 'LAB' && anterior !== 'LAB') {
+    dia.horasOrd = horasDeJornada(dia)
+  }
+}
+
+function onPulsarCelda(event: PointerEvent, dia: TareoCcDia) {
+  const elemento = event.currentTarget as HTMLElement
+  pulsando.value = { personaId: dia.personaId, fecha: dia.fecha }
+  gesto.iniciar(event, () => {
+    pulsando.value = null
+    void abrirExtras(elemento, dia)
+  })
+}
+
+function onMoverCelda(event: PointerEvent) {
+  gesto.mover(event)
+  if (!pulsacionActiva.value) {
+    pulsando.value = null
+  }
+}
+
+function onTerminarCelda() {
+  gesto.terminar()
+  pulsando.value = null
+}
+
+function onCancelarCelda() {
+  gesto.cancelar()
+  pulsando.value = null
+}
+
+function esPulsada(dia: TareoCcDia): boolean {
+  const actual = pulsando.value
+  return pulsacionActiva.value && actual !== null && actual.personaId === dia.personaId && actual.fecha === dia.fecha
+}
+
+function onClicCelda(event: MouseEvent, dia: TareoCcDia) {
+  if (gesto.consumioClic()) {
+    event.preventDefault()
+    return
+  }
+  if (props.cerrado) {
+    return
+  }
+  if (CODIGOS_SIN_ROTACION.includes(dia.codigo)) {
+    void abrirExtras(event.currentTarget as HTMLElement, dia)
+    return
+  }
+  aplicarCodigoRapido(dia, siguienteCodigo(dia))
+}
+
+function onTeclaCelda(event: KeyboardEvent, dia: TareoCcDia) {
+  if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar' && event.key !== 'F10') {
+    return
+  }
+  event.preventDefault()
+  void abrirExtras(event.currentTarget as HTMLElement, dia)
+}
+
 function diaHeaderClass(fecha: string): string {
   return esDomingo(fecha) ? 'bg-amber-300 text-amber-950' : 'bg-slate-200 text-slate-900'
 }
 
-function diaSubHeaderClass(fecha: string, tono: 'ord' | '60' | '100'): string {
+function diaSubHeaderClass(fecha: string, tono: 'ord' | 'he' | 'rep'): string {
   if (esDomingo(fecha)) {
     return 'bg-amber-200 text-amber-950'
   }
-  if (tono === '60') {
+  if (tono === 'he') {
     return 'bg-indigo-50 text-indigo-900'
   }
-  if (tono === '100') {
+  if (tono === 'rep') {
     return 'bg-violet-50 text-violet-900'
   }
   return 'bg-slate-50 text-slate-800'
@@ -262,12 +398,13 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
     class="overflow-auto rounded-lg border border-palette-cyan/60 **:data-[slot=table-container]:overflow-visible"
     tabindex="0"
     role="region"
-    aria-label="Parte diario de asistencia. Desplace para ver todos los días. Nombre, ingreso y cese permanecen fijos."
+    aria-label="Parte diario de asistencia. Desplace para ver todos los días. Nombre, ingreso y cese permanecen fijos. Clic en el código para alternar Labor, Falta y Descanso médico; mantenga presionado para editar extras y banderas."
   >
     <Table class="min-w-max text-[11px]">
       <TableCaption class="sr-only">
         Parte diario de asistencia del 1 al {{ diasDelMes.length }}.
-        Cada día tiene horas ordinarias, extras al 60 por ciento y extras al 100 por ciento.
+        Cada día tiene horas ordinarias, horas extras y el reparto automático entre 60 y 100 por ciento.
+        Clic en el código para alternar Labor, Falta y Descanso médico; mantener presionado para editar extras y banderas.
       </TableCaption>
       <TableHeader>
         <TableRow class="border-b border-slate-800 hover:bg-transparent">
@@ -315,13 +452,13 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
             rowspan="2"
             class="sticky top-0 z-20 h-auto min-w-[48px] bg-indigo-800 px-2 py-2.5 text-center text-[9.5px] font-bold uppercase text-white"
           >
-            +60%
+            HE
           </TableHead>
           <TableHead
             rowspan="2"
-            class="sticky top-0 z-20 h-auto min-w-[48px] bg-violet-800 px-2 py-2.5 text-center text-[9.5px] font-bold uppercase text-white"
+            class="sticky top-0 z-20 h-auto min-w-[60px] bg-violet-800 px-2 py-2.5 text-center text-[9.5px] font-bold uppercase text-white"
           >
-            +100%
+            60/100
           </TableHead>
         </TableRow>
         <TableRow class="border-b-2 border-slate-300 hover:bg-transparent">
@@ -333,16 +470,16 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
               Ord
             </TableHead>
             <TableHead
-              class="sticky top-9 z-20 min-w-[26px] px-0.5 py-1 text-center text-[8.5px] font-extrabold"
-              :class="diaSubHeaderClass(fecha, '60')"
+              class="sticky top-9 z-20 min-w-[30px] px-0.5 py-1 text-center text-[8.5px] font-extrabold"
+              :class="diaSubHeaderClass(fecha, 'he')"
             >
-              60%
+              HE
             </TableHead>
             <TableHead
-              class="sticky top-9 z-20 min-w-[26px] px-0.5 py-1 text-center text-[8.5px] font-extrabold"
-              :class="diaSubHeaderClass(fecha, '100')"
+              class="sticky top-9 z-20 min-w-[42px] px-0.5 py-1 text-center text-[8.5px] font-extrabold"
+              :class="diaSubHeaderClass(fecha, 'rep')"
             >
-              100%
+              60/100
             </TableHead>
           </template>
         </TableRow>
@@ -415,11 +552,24 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
               >
                 <button
                   type="button"
-                  class="mx-auto inline-flex h-6 min-w-8 items-center justify-center rounded border border-dashed border-slate-300 bg-white px-1 font-mono text-[10px] font-black text-slate-400"
+                  class="relative mx-auto inline-flex h-6 min-w-8 items-center justify-center rounded border border-dashed border-slate-300 bg-white px-1 font-mono text-[10px] font-black text-slate-400"
                   :disabled="cerrado"
-                  :aria-label="`Día ${fecha} de ${persona.apellidos} sin marcar`"
-                  @click="abrirExtras($event, diaDe(persona.personaId, fecha)!)"
-                />
+                  :title="`Día ${fecha} sin marcar. ${GESTOS_AYUDA}`"
+                  :aria-label="`Día ${fecha} de ${persona.apellidos} sin marcar. Clic para marcar Labor; mantenga presionado para editar extras.`"
+                  @pointerdown="onPulsarCelda($event, diaDe(persona.personaId, fecha)!)"
+                  @pointermove="onMoverCelda"
+                  @pointerup="onTerminarCelda"
+                  @pointerleave="onTerminarCelda"
+                  @pointercancel="onCancelarCelda"
+                  @click="onClicCelda($event, diaDe(persona.personaId, fecha)!)"
+                  @keydown="onTeclaCelda($event, diaDe(persona.personaId, fecha)!)"
+                >
+                  <PressRing
+                    v-if="esPulsada(diaDe(persona.personaId, fecha)!)"
+                    :progreso="progresoPulsacion"
+                    :tamano="30"
+                  />
+                </button>
               </TableCell>
               <TableCell
                 class="p-0 text-center"
@@ -438,13 +588,27 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
                 <div class="flex items-center justify-center gap-0.5">
                   <button
                     type="button"
-                    class="inline-flex h-6 min-w-8 items-center justify-center rounded border px-1 font-mono text-[10px] font-black"
+                    class="relative inline-flex h-6 min-w-8 items-center justify-center rounded border px-1 font-mono text-[10px] font-black"
                     :class="codigoBadgeClass(diaDe(persona.personaId, fecha)!.codigo)"
                     :disabled="cerrado"
-                    :aria-label="`Atributos del ${fecha} de ${persona.apellidos}`"
-                    @click="abrirExtras($event, diaDe(persona.personaId, fecha)!)"
+                    :title="`${codigoLabel(diaDe(persona.personaId, fecha)!.codigo)} el ${fecha}. ${GESTOS_AYUDA}`"
+                    :aria-label="`Código ${diaDe(persona.personaId, fecha)!.codigo} del ${fecha} de ${persona.apellidos}. Clic para alternar Labor, Falta y Descanso médico; mantenga presionado para editar extras y banderas.`"
+                    @pointerdown="onPulsarCelda($event, diaDe(persona.personaId, fecha)!)"
+                    @pointermove="onMoverCelda"
+                    @pointerup="onTerminarCelda"
+                    @pointerleave="onTerminarCelda"
+                    @pointercancel="onCancelarCelda"
+                    @click="onClicCelda($event, diaDe(persona.personaId, fecha)!)"
+                    @keydown="onTeclaCelda($event, diaDe(persona.personaId, fecha)!)"
                   >
-                    {{ diaDe(persona.personaId, fecha)!.codigo }}
+                    <span :class="esPulsada(diaDe(persona.personaId, fecha)!) ? 'opacity-40' : ''">
+                      {{ diaDe(persona.personaId, fecha)!.codigo }}
+                    </span>
+                    <PressRing
+                      v-if="esPulsada(diaDe(persona.personaId, fecha)!)"
+                      :progreso="progresoPulsacion"
+                      :tamano="30"
+                    />
                   </button>
                 </div>
               </TableCell>
@@ -462,7 +626,7 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
                 class="p-0"
                 :class="diaCellClass(fecha, fecha === hoyIso, cesadoEnMes(persona))"
               >
-                <div class="flex items-center justify-center">
+                <div class="flex items-center justify-center gap-0.5">
                   <label class="sr-only" :for="`ord-${persona.personaId}-${fecha}`">
                     Horas ordinarias de {{ persona.apellidos }} el {{ fecha }}
                   </label>
@@ -478,60 +642,70 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
                     :model-value="diaDe(persona.personaId, fecha)!.horasOrd || ''"
                     :placeholder="'·'"
                     @update:model-value="setHoras(diaDe(persona.personaId, fecha)!, 'horasOrd', $event)"
-                    @dblclick="abrirExtras($event, diaDe(persona.personaId, fecha)!)"
+                    @dblclick="abrirExtras($event.currentTarget as HTMLElement, diaDe(persona.personaId, fecha)!)"
                   />
-                  <Button
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    class="size-5"
+                    class="relative inline-flex h-6 min-w-8 items-center justify-center rounded border px-1 font-mono text-[10px] font-black"
+                    :class="codigoBadgeClass(diaDe(persona.personaId, fecha)!.codigo)"
                     :disabled="cerrado"
-                    :aria-label="`Atributos del ${fecha} de ${persona.apellidos}`"
-                    @click="abrirExtras($event, diaDe(persona.personaId, fecha)!)"
+                    :title="`${codigoLabel(diaDe(persona.personaId, fecha)!.codigo)} el ${fecha}. ${GESTOS_AYUDA}`"
+                    :aria-label="`Código ${diaDe(persona.personaId, fecha)!.codigo} del ${fecha} de ${persona.apellidos}. Clic para alternar Labor, Falta y Descanso médico; mantenga presionado para editar extras y banderas.`"
+                    @pointerdown="onPulsarCelda($event, diaDe(persona.personaId, fecha)!)"
+                    @pointermove="onMoverCelda"
+                    @pointerup="onTerminarCelda"
+                    @pointerleave="onTerminarCelda"
+                    @pointercancel="onCancelarCelda"
+                    @click="onClicCelda($event, diaDe(persona.personaId, fecha)!)"
+                    @keydown="onTeclaCelda($event, diaDe(persona.personaId, fecha)!)"
                   >
-                    <EllipsisVerticalIcon class="size-3" />
-                  </Button>
+                    <span :class="esPulsada(diaDe(persona.personaId, fecha)!) ? 'opacity-40' : ''">
+                      {{ diaDe(persona.personaId, fecha)!.codigo }}
+                    </span>
+                    <PressRing
+                      v-if="esPulsada(diaDe(persona.personaId, fecha)!)"
+                      :progreso="progresoPulsacion"
+                      :tamano="30"
+                    />
+                  </button>
                 </div>
               </TableCell>
               <TableCell
                 class="p-0 text-center"
                 :class="diaCellClass(fecha, fecha === hoyIso, cesadoEnMes(persona))"
               >
-                <label class="sr-only" :for="`he60-${persona.personaId}-${fecha}`">
-                  Horas extras 60 por ciento de {{ persona.apellidos }} el {{ fecha }}
+                <label class="sr-only" :for="`he-${persona.personaId}-${fecha}`">
+                  Horas extras de {{ persona.apellidos }} el {{ fecha }}
                 </label>
                 <Input
-                  :id="`he60-${persona.personaId}-${fecha}`"
+                  :id="`he-${persona.personaId}-${fecha}`"
                   :class="[cellInputClass, 'text-indigo-800']"
                   type="number"
                   min="0"
-                  max="24"
+                  :max="grilla.heTopeDia"
                   step="0.5"
                   inputmode="decimal"
-                  :disabled="cerrado"
-                  :model-value="diaDe(persona.personaId, fecha)!.he60 || ''"
-                  @update:model-value="setHoras(diaDe(persona.personaId, fecha)!, 'he60', $event)"
+                  :disabled="cerrado || horasExtrasBloqueadas(diaDe(persona.personaId, fecha)!)"
+                  :title="horasExtrasBloqueadas(diaDe(persona.personaId, fecha)!)
+                    ? motivoSinHorasExtras(diaDe(persona.personaId, fecha)!)
+                    : `Máximo ${grilla.heTopeDia} h. Las primeras ${grilla.he60Limite} h se pagan al 60%.`"
+                  :model-value="totalHorasExtras(diaDe(persona.personaId, fecha)!) || ''"
+                  :placeholder="'·'"
+                  @update:model-value="setHorasExtras(diaDe(persona.personaId, fecha)!, $event)"
                 />
               </TableCell>
               <TableCell
                 class="p-0 text-center"
                 :class="diaCellClass(fecha, fecha === hoyIso, cesadoEnMes(persona))"
               >
-                <label class="sr-only" :for="`he100-${persona.personaId}-${fecha}`">
-                  Horas extras 100 por ciento de {{ persona.apellidos }} el {{ fecha }}
-                </label>
-                <Input
-                  :id="`he100-${persona.personaId}-${fecha}`"
-                  :class="[cellInputClass, 'text-violet-800']"
-                  type="number"
-                  min="0"
-                  max="24"
-                  step="0.5"
-                  inputmode="decimal"
-                  :disabled="cerrado"
-                  :model-value="diaDe(persona.personaId, fecha)!.he100 || ''"
-                  @update:model-value="setHoras(diaDe(persona.personaId, fecha)!, 'he100', $event)"
-                />
+                <span
+                  v-if="repartoLabel(diaDe(persona.personaId, fecha)!)"
+                  class="font-mono text-[9.5px] font-bold text-violet-900"
+                  :title="`${Number(diaDe(persona.personaId, fecha)!.he60).toFixed(2)} h al 60% y ${Number(diaDe(persona.personaId, fecha)!.he100).toFixed(2)} h al 100%`"
+                >
+                  {{ repartoLabel(diaDe(persona.personaId, fecha)!) }}
+                </span>
+                <span v-else class="text-[10px] text-slate-300">—</span>
               </TableCell>
             </template>
           </template>
@@ -539,10 +713,10 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
             {{ fmtHoras(totalDe(persona, 'horasOrd')) }}
           </TableCell>
           <TableCell class="bg-indigo-100 px-2 text-center font-mono font-black text-indigo-900">
-            {{ fmtHoras(totalDe(persona, 'he60'), true) }}
+            {{ fmtHoras(totalDe(persona, 'he60') + totalDe(persona, 'he100'), true) }}
           </TableCell>
-          <TableCell class="bg-violet-100 px-2 text-center font-mono font-black text-violet-900">
-            {{ fmtHoras(totalDe(persona, 'he100'), true) }}
+          <TableCell class="bg-violet-100 px-2 text-center font-mono text-[10px] font-bold text-violet-900">
+            {{ fmtHoras(totalDe(persona, 'he60'), true) }} / {{ fmtHoras(totalDe(persona, 'he100'), true) }}
           </TableCell>
         </TableRow>
       </TableBody>
@@ -571,6 +745,14 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
         </option>
       </select>
       <p class="mt-1 text-[10px] text-slate-500">{{ codigoLabel(extrasDia.codigo) }}</p>
+      <p
+        v-if="totalHorasExtras(extrasDia) > 0"
+        class="mt-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-[10px] text-indigo-900"
+      >
+        HE: {{ totalHorasExtras(extrasDia).toFixed(2) }} h ·
+        {{ Number(extrasDia.he60).toFixed(2) }} al 60% ·
+        {{ Number(extrasDia.he100).toFixed(2) }} al 100%
+      </p>
       <div class="mt-2 grid grid-cols-2 gap-1">
         <label
           v-for="flag in FLAGS"

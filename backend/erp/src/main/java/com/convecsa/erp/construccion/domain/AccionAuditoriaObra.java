@@ -2,6 +2,7 @@ package com.convecsa.erp.construccion.domain;
 
 public enum AccionAuditoriaObra {
     GUARDAR_TAREO,
+    GUARDAR_HORAS_EXTRAS,
     CREAR_VERSION_PRESUPUESTO,
     GUARDAR_PARTIDAS,
     VIGENTAR_PRESUPUESTO,

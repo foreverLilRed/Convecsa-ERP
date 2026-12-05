@@ -192,7 +192,8 @@ const inputClass =
                       Cómo registrar el tareo diario
                     </DialogTitle>
                     <DialogDescription class="mt-1 text-sm leading-6 text-slate-600">
-                      Cada día muestra una letra. Haga clic en la letra para editar horas, extras y el código.
+                      Cada día muestra una letra. Un clic alterna Asistió, Falta y Descanso médico;
+                      manténgalo presionado un segundo para editar horas, extras y el código completo.
                     </DialogDescription>
                   </div>
                   <DialogClose as-child>
@@ -204,7 +205,9 @@ const inputClass =
 
                 <div class="overflow-y-auto px-5 py-5 sm:px-6">
                   <div class="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950">
-                    <strong>Clic en la letra del día</strong> para abrir horas, código, HE 25%, HE 35% y tardanza.
+                    <strong>Un clic</strong> alterna el código entre <strong>A</strong> (Asistió), <strong>FI</strong>
+                    (Falta) y <strong>DM</strong> (Descanso médico). <strong>Mantenga presionado un segundo</strong> para
+                    abrir horas, código completo, HE 25%, HE 35% y tardanza.
                     Jornada completa: código <strong>A</strong>, <strong>8</strong> horas y extras en <strong>0</strong>.
                   </div>
 
@@ -224,7 +227,9 @@ const inputClass =
                       <div>
                         <h4 class="font-semibold text-palette-navy">Editar el día</h4>
                         <p class="mt-1 text-sm leading-6 text-slate-600">
-                          Clic en la letra. Cambie horas, el código y los minutos de extras o tardanza.
+                          Un clic alterna Asistió, Falta y Descanso médico. Mantenga presionado un segundo para
+                          cambiar horas, el código completo y los minutos de extras o tardanza. Los días de
+                          vacaciones aprobadas solo se abren con la pulsación larga.
                         </p>
                       </div>
                     </li>
@@ -330,6 +335,7 @@ const inputClass =
         :estado-select-clase="estadoSelectClase"
         @horas="onHoras"
         @codigo="onCodigo"
+        @ciclo="onCodigo"
         @minutos="onMinutos"
       />
     </main>

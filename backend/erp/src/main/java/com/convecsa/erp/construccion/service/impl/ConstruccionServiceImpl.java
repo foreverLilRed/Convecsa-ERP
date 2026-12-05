@@ -84,6 +84,7 @@ import com.convecsa.erp.construccion.support.CalculoNominaCcService;
 import com.convecsa.erp.construccion.support.CcLiquidacionInput;
 import com.convecsa.erp.construccion.support.CcLiquidacionResult;
 import com.convecsa.erp.construccion.support.CcParametros;
+import com.convecsa.erp.construccion.support.HorasExtrasCc;
 import com.convecsa.erp.construccion.support.DominicalCc;
 import com.convecsa.erp.construccion.support.RentaQuintaProyeccionService;
 import com.convecsa.erp.construccion.support.AuditoriaObraRegistrar;
@@ -683,8 +684,24 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
     public TareoCcGrillaDTO guardarTareo(Long proyectoId, Long periodoId, TareoCcGuardarRequest request) {
         PeriodoCc periodo = buscarPeriodo(proyectoId, periodoId);
         exigirBorrador(periodo);
+        CcParametros parametros = toParametros(parametrosVigentes(periodo.getFechaHasta().getYear()));
         Map<String, TareoCcDia> existentes = indexarTareo(tareoCcDiaRepository.findByPeriodoIdOrderByPersonaIdAscFechaAsc(periodoId));
         Map<Long, ContratoCc> personal = personalPorPersona(proyectoId);
+        Map<Long, CambioHorasExtras> cambiosHe = new LinkedHashMap<>();
+        Map<String, BigDecimal[]> horasExtraPrevias = new LinkedHashMap<>();
+        BigDecimal he60Antes = BigDecimal.ZERO;
+        BigDecimal he100Antes = BigDecimal.ZERO;
+        for (TareoCcDia dia : existentes.values()) {
+            BigDecimal previo60 = nz(dia.getHe60());
+            BigDecimal previo100 = nz(dia.getHe100());
+            horasExtraPrevias.put(
+                    clave(dia.getPersona().getId(), dia.getFecha()),
+                    new BigDecimal[] {previo60, previo100});
+            he60Antes = he60Antes.add(previo60);
+            he100Antes = he100Antes.add(previo100);
+        }
+        BigDecimal he60Delta = BigDecimal.ZERO;
+        BigDecimal he100Delta = BigDecimal.ZERO;
         for (TareoCcDiaDTO fila : request.getDias()) {
             if (fila.getPersonaId() == null || fila.getFecha() == null) {
                 continue;
@@ -696,14 +713,29 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
             if (contratoCc == null) {
                 throw new IllegalArgumentException("La persona no está asignada a esta obra");
             }
-            TareoCcDia dia = existentes.get(clave(fila.getPersonaId(), fila.getFecha()));
+            String claveDia = clave(fila.getPersonaId(), fila.getFecha());
+            BigDecimal[] previas = horasExtraPrevias.getOrDefault(
+                    claveDia,
+                    new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
+            TareoCcDia dia = existentes.get(claveDia);
             if (dia == null) {
                 dia = new TareoCcDia();
                 dia.setPeriodo(periodo);
                 dia.setPersona(contratoCc.getContrato().getPersona());
                 dia.setFecha(fila.getFecha());
             }
-            aplicarFila(dia, fila);
+            aplicarFila(dia, fila, parametros);
+            BigDecimal nuevo60 = nz(dia.getHe60());
+            BigDecimal nuevo100 = nz(dia.getHe100());
+            if (nuevo60.compareTo(previas[0]) != 0 || nuevo100.compareTo(previas[1]) != 0) {
+                Persona personaDia = dia.getPersona();
+                CambioHorasExtras cambio = cambiosHe.computeIfAbsent(
+                        personaDia.getId(),
+                        id -> new CambioHorasExtras(personaDia.getApellidos() + ", " + personaDia.getNombres()));
+                cambio.sumar(previas[0], previas[1], nuevo60, nuevo100);
+                he60Delta = he60Delta.add(nuevo60.subtract(previas[0]));
+                he100Delta = he100Delta.add(nuevo100.subtract(previas[1]));
+            }
             tareoCcDiaRepository.save(dia);
         }
         int filas = request.getDias() == null ? 0 : request.getDias().size();
@@ -713,7 +745,87 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
                 AuditoriaObraRegistrar.ENTIDAD_TAREO,
                 periodoId,
                 periodo.getFechaDesde() + "-" + periodo.getFechaHasta() + ", " + filas + " filas");
+        registrarCambioHorasExtras(proyectoId, periodoId, periodo, cambiosHe, he60Delta, he100Delta);
         return armarGrilla(periodo);
+    }
+
+    private void registrarCambioHorasExtras(
+            Long proyectoId,
+            Long periodoId,
+            PeriodoCc periodo,
+            Map<Long, CambioHorasExtras> cambios,
+            BigDecimal he60Delta,
+            BigDecimal he100Delta) {
+        if (cambios.isEmpty()) {
+            return;
+        }
+        BigDecimal totalDelta = he60Delta.add(he100Delta);
+        StringBuilder detalle = new StringBuilder();
+        detalle.append(String.format("%02d/%d · %d trabajador%s",
+                periodo.getFechaDesde().getMonthValue(),
+                periodo.getFechaDesde().getYear(),
+                cambios.size(),
+                cambios.size() == 1 ? "" : "es"));
+        detalle.append(" · HE ").append(totalDelta.signum() >= 0 ? "+" : "")
+                .append(totalDelta.setScale(2, RoundingMode.HALF_UP)).append(" h")
+                .append(" (60%: ").append(firmado(he60Delta))
+                .append(" · 100%: ").append(firmado(he100Delta)).append(")");
+        int mostrados = 0;
+        int restantes = 0;
+        for (CambioHorasExtras cambio : cambios.values()) {
+            if (mostrados >= 5) {
+                restantes++;
+                continue;
+            }
+            detalle.append(" · ").append(cambio.nombre()).append(" (")
+                    .append(cambio.previoTotal().setScale(2, RoundingMode.HALF_UP))
+                    .append(" -> ")
+                    .append(cambio.nuevoTotal().setScale(2, RoundingMode.HALF_UP))
+                    .append(")");
+            mostrados++;
+        }
+        if (restantes > 0) {
+            detalle.append(" · y ").append(restantes).append(" más");
+        }
+        auditoriaObraRegistrar.registrar(
+                proyectoId,
+                AccionAuditoriaObra.GUARDAR_HORAS_EXTRAS,
+                AuditoriaObraRegistrar.ENTIDAD_TAREO,
+                periodoId,
+                detalle.toString());
+    }
+
+    private static String firmado(BigDecimal valor) {
+        BigDecimal escalado = valor.setScale(2, RoundingMode.HALF_UP);
+        return (escalado.signum() >= 0 ? "+" : "") + escalado.toPlainString();
+    }
+
+    private static final class CambioHorasExtras {
+
+        private final String nombre;
+        private BigDecimal previoTotal = BigDecimal.ZERO;
+        private BigDecimal nuevoTotal = BigDecimal.ZERO;
+
+        private CambioHorasExtras(String nombre) {
+            this.nombre = nombre;
+        }
+
+        private void sumar(BigDecimal previo60, BigDecimal previo100, BigDecimal nuevo60, BigDecimal nuevo100) {
+            previoTotal = previoTotal.add(previo60).add(previo100);
+            nuevoTotal = nuevoTotal.add(nuevo60).add(nuevo100);
+        }
+
+        private String nombre() {
+            return nombre;
+        }
+
+        private BigDecimal previoTotal() {
+            return previoTotal;
+        }
+
+        private BigDecimal nuevoTotal() {
+            return nuevoTotal;
+        }
     }
 
     @Override
@@ -990,6 +1102,8 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
                 .dias(dias)
                 .jornadaLv(parametros.getJornadaLv())
                 .jornadaSabado(parametros.getJornadaSabado())
+                .he60Limite(parametros.getHe60LimiteHoras())
+                .heTopeDia(parametros.getHeTopeDia())
                 .build();
     }
 
@@ -1190,6 +1304,8 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
                 .cts(p.getCts())
                 .he60Factor(p.getHe60Factor())
                 .he100Factor(p.getHe100Factor())
+                .he60Limite(p.getHe60LimiteHoras() == null ? new BigDecimal("2.00") : p.getHe60LimiteHoras())
+                .heTopeDia(p.getHeTopeDia() == null ? new BigDecimal("4.00") : p.getHeTopeDia())
                 .alturaTramo(p.getAlturaTramo())
                 .altitudDia(p.getAltitudDia())
                 .cotaCeroDia(p.getCotaCeroDia())
@@ -1454,11 +1570,36 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
                         + ". Complete el parte diario antes de liquidar o cerrar.");
     }
 
-    private static void aplicarFila(TareoCcDia dia, TareoCcDiaDTO fila) {
-        dia.setHorasOrd(nz(fila.getHorasOrd()));
-        dia.setHe60(nz(fila.getHe60()));
-        dia.setHe100(nz(fila.getHe100()));
-        dia.setCodigo(fila.getCodigo() == null ? CodigoTareoCc.SM : fila.getCodigo());
+    private static void aplicarFila(TareoCcDia dia, TareoCcDiaDTO fila, CcParametros parametros) {
+        BigDecimal horasOrd = nz(fila.getHorasOrd());
+        CodigoTareoCc codigo = fila.getCodigo() == null ? CodigoTareoCc.SM : fila.getCodigo();
+        BigDecimal totalHe = nz(fila.getHe60()).add(nz(fila.getHe100()));
+        if (codigo != CodigoTareoCc.LAB || horasOrd.signum() <= 0) {
+            totalHe = BigDecimal.ZERO;
+        }
+        BigDecimal limite60 = parametros.getHe60Limite() == null
+                ? new BigDecimal("2.00")
+                : parametros.getHe60Limite();
+        BigDecimal topeDia = parametros.getHeTopeDia() == null
+                ? new BigDecimal("4.00")
+                : parametros.getHeTopeDia();
+        HorasExtrasCc horasExtras;
+        try {
+            horasExtras = HorasExtrasCc.repartir(totalHe, limite60, topeDia);
+        } catch (IllegalArgumentException exception) {
+            Persona persona = dia.getPersona();
+            String quien = persona == null
+                    ? "el trabajador"
+                    : persona.getApellidos() + ", " + persona.getNombres();
+            throw new IllegalArgumentException(
+                    "Las horas extras del " + dia.getFecha().getDayOfMonth() + "/"
+                            + dia.getFecha().getMonthValue() + " de " + quien + " superan el tope de "
+                            + topeDia.setScale(2, RoundingMode.HALF_UP) + " h");
+        }
+        dia.setHorasOrd(horasOrd);
+        dia.setHe60(horasExtras.he60());
+        dia.setHe100(horasExtras.he100());
+        dia.setCodigo(codigo);
         dia.setAltura(fila.isAltura());
         dia.setAltitud(fila.isAltitud());
         dia.setAgua(fila.isAgua());

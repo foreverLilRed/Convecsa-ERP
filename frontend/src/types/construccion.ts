@@ -260,6 +260,8 @@ export type TareoCcGrilla = {
   dias: TareoCcDia[]
   jornadaLv: number
   jornadaSabado: number
+  he60Limite: number
+  heTopeDia: number
 }
 
 export type BoletaCcResumen = {

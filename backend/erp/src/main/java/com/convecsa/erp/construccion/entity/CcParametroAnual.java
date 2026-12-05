@@ -68,6 +68,12 @@ public class CcParametroAnual {
     @Column(name = "he100_factor", nullable = false, precision = 8, scale = 4)
     private BigDecimal he100Factor;
 
+    @Column(name = "he60_limite_horas", nullable = false, precision = 5, scale = 2)
+    private BigDecimal he60LimiteHoras = new BigDecimal("2.00");
+
+    @Column(name = "he_tope_dia", nullable = false, precision = 5, scale = 2)
+    private BigDecimal heTopeDia = new BigDecimal("4.00");
+
     @Column(name = "altura_tramo", nullable = false, precision = 8, scale = 4)
     private BigDecimal alturaTramo;
 

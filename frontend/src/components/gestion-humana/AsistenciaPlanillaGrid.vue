@@ -3,6 +3,7 @@ import { onClickOutside } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 
 import { Badge } from '@/components/ui/badge'
+import PressRing from '@/components/common/PressRing.vue'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -15,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useLongPress } from '@/composables/useLongPress'
 import type { FilaVista } from '@/composables/useAsistenciaPlanilla'
 import {
   CODIGOS_TAREO,
@@ -57,6 +59,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   horas: [registro: AsistenciaRegistro, esperado: number, value: string]
   codigo: [registro: AsistenciaRegistro, esperado: number, codigo: CodigoTareo]
+  ciclo: [registro: AsistenciaRegistro, esperado: number, codigo: CodigoTareo]
   minutos: [
     registro: AsistenciaRegistro,
     campo: 'minutosExtras25' | 'minutosExtras35' | 'minutosTardanza',
@@ -166,8 +169,27 @@ function tieneTardanza(registro: AsistenciaRegistro): boolean {
   return props.minutosDe(registro, 'minutosTardanza') > 0
 }
 
-async function abrirEditor(event: MouseEvent, fila: FilaVista, registro: AsistenciaRegistro) {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+const gesto = useLongPress()
+const { progreso: progresoPulsacion, presionando: pulsacionActiva } = gesto
+
+const CODIGOS_SIN_ROTACION: CodigoTareo[] = ['VAC']
+const GESTOS_AYUDA = 'Clic: Asistió, Falta o Descanso médico. Mantenga presionado para editar horas y extras.'
+
+/** Fila y fecha de la celda que está siendo presionada, para dibujar el anillo. */
+const pulsando = ref<{ personaId: number; fecha: string } | null>(null)
+
+function siguienteCodigo(actual: CodigoTareo): CodigoTareo {
+  if (actual === 'A') {
+    return 'FI'
+  }
+  if (actual === 'FI') {
+    return 'DM'
+  }
+  return 'A'
+}
+
+async function abrirEditor(elemento: HTMLElement, fila: FilaVista, registro: AsistenciaRegistro) {
+  const rect = elemento.getBoundingClientRect()
   editorFila.value = fila
   editorRegistro.value = registro
   const panelAncho = 272
@@ -178,6 +200,58 @@ async function abrirEditor(event: MouseEvent, fila: FilaVista, registro: Asisten
     : rect.bottom + 4
   editorPos.value = { top: `${top}px`, left: `${Math.max(8, left)}px` }
   await nextTick()
+}
+
+function onPulsarCelda(event: PointerEvent, fila: FilaVista, registro: AsistenciaRegistro) {
+  const elemento = event.currentTarget as HTMLElement
+  pulsando.value = { personaId: fila.personaId, fecha: registro.fecha }
+  gesto.iniciar(event, () => {
+    pulsando.value = null
+    void abrirEditor(elemento, fila, registro)
+  })
+}
+
+function onMoverCelda(event: PointerEvent) {
+  gesto.mover(event)
+  if (!pulsacionActiva.value) {
+    pulsando.value = null
+  }
+}
+
+function onTerminarCelda() {
+  gesto.terminar()
+  pulsando.value = null
+}
+
+function onCancelarCelda() {
+  gesto.cancelar()
+  pulsando.value = null
+}
+
+function esPulsada(fila: FilaVista, fecha: string): boolean {
+  const actual = pulsando.value
+  return pulsacionActiva.value && actual !== null && actual.personaId === fila.personaId && actual.fecha === fecha
+}
+
+function onClicCelda(event: MouseEvent, fila: FilaVista, registro: AsistenciaRegistro) {
+  if (gesto.consumioClic()) {
+    event.preventDefault()
+    return
+  }
+  const actual = props.codigoDe(registro)
+  if (CODIGOS_SIN_ROTACION.includes(actual)) {
+    void abrirEditor(event.currentTarget as HTMLElement, fila, registro)
+    return
+  }
+  emit('ciclo', registro, fila.horasEsperadasDia, siguienteCodigo(actual))
+}
+
+function onTeclaCelda(event: KeyboardEvent, fila: FilaVista, registro: AsistenciaRegistro) {
+  if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar' && event.key !== 'F10') {
+    return
+  }
+  event.preventDefault()
+  void abrirEditor(event.currentTarget as HTMLElement, fila, registro)
 }
 </script>
 
@@ -205,12 +279,13 @@ async function abrirEditor(event: MouseEvent, fila: FilaVista, registro: Asisten
       :class="compact ? 'min-h-0 flex-1' : 'max-h-[min(70vh,42rem)]'"
       tabindex="0"
       role="region"
-      aria-label="Parte diario de asistencia del 1 al 31. La columna de empleado permanece fija. Clic en la letra para editar horas y extras."
+      aria-label="Parte diario de asistencia del 1 al 31. La columna de empleado permanece fija. Clic en la letra para alternar Asistió, Falta y Descanso médico; mantenga presionado para editar horas y extras."
     >
       <Table class="min-w-max text-[11px]">
         <TableCaption class="sr-only">
           {{ tituloPeriodo }} · {{ planilla.diasLaborables.length }} días.
-          Cada celda muestra el código de tareo. Clic para editar horas, extras y tardanza.
+          Cada celda muestra el código de tareo. Clic para alternar Asistió, Falta y Descanso médico;
+          mantener presionado para editar horas, extras y tardanza.
         </TableCaption>
         <TableHeader>
           <TableRow class="hover:bg-transparent">
@@ -315,11 +390,22 @@ async function abrirEditor(event: MouseEvent, fila: FilaVista, registro: Asisten
                 type="button"
                 class="relative mx-auto flex h-6 w-[26px] items-center justify-center rounded border font-mono text-[10px] font-bold shadow-sm"
                 :class="codigoChipClass(codigoDe(fila.porFecha[fecha]))"
-                :title="`${labelCodigo(codigoDe(fila.porFecha[fecha]))} · ${fechaLarga(fecha)}. Clic para editar.`"
-                :aria-label="`Código ${codigoDe(fila.porFecha[fecha])} de ${fila.personaApellidos} el ${fechaLarga(fecha)}. Clic para editar horas y extras.`"
-                @click="abrirEditor($event, fila, fila.porFecha[fecha])"
+                :title="`${labelCodigo(codigoDe(fila.porFecha[fecha]))} · ${fechaLarga(fecha)}. ${GESTOS_AYUDA}`"
+                :aria-label="`Código ${codigoDe(fila.porFecha[fecha])} de ${fila.personaApellidos} el ${fechaLarga(fecha)}. Clic para alternar el código; mantenga presionado para editar horas y extras.`"
+                @pointerdown="onPulsarCelda($event, fila, fila.porFecha[fecha])"
+                @pointermove="onMoverCelda"
+                @pointerup="onTerminarCelda"
+                @pointerleave="onTerminarCelda"
+                @pointercancel="onCancelarCelda"
+                @click="onClicCelda($event, fila, fila.porFecha[fecha])"
+                @keydown="onTeclaCelda($event, fila, fila.porFecha[fecha])"
               >
-                {{ letraDe(codigoDe(fila.porFecha[fecha])) }}
+                <span :class="esPulsada(fila, fecha) ? 'opacity-40' : ''">{{ letraDe(codigoDe(fila.porFecha[fecha])) }}</span>
+                <PressRing
+                  v-if="esPulsada(fila, fecha)"
+                  :progreso="progresoPulsacion"
+                  :tamano="34"
+                />
                 <span
                   v-if="tieneTardanza(fila.porFecha[fecha])"
                   class="absolute -top-0.5 -right-0.5 rounded bg-amber-200 px-0.5 text-[7px] font-black text-amber-900"

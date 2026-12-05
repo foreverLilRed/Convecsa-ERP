@@ -40,6 +40,42 @@ const periodoActual = computed(() => periodos.value.find((item) => item.id === p
 const cerrado = computed(() => periodoActual.value?.estado === 'CERRADO')
 const tituloPeriodo = computed(() => periodoLabel(anio.value, mes.value))
 
+const resumenHe = computed(() => {
+  const limite60 = Number(grilla.value?.he60Limite ?? 2)
+  const topeDia = Number(grilla.value?.heTopeDia ?? 4)
+  const dias = grilla.value?.dias ?? []
+  let he60 = 0
+  let he100 = 0
+  let diasConHe = 0
+  let diasEnTope = 0
+  const personas = new Set<number>()
+  for (const dia of dias) {
+    const h60 = Number(dia.he60 || 0)
+    const h100 = Number(dia.he100 || 0)
+    const total = h60 + h100
+    if (total <= 0) {
+      continue
+    }
+    he60 += h60
+    he100 += h100
+    diasConHe += 1
+    personas.add(dia.personaId)
+    if (total >= topeDia - 0.001) {
+      diasEnTope += 1
+    }
+  }
+  return {
+    limite60,
+    topeDia,
+    he60: Math.round(he60 * 100) / 100,
+    he100: Math.round(he100 * 100) / 100,
+    total: Math.round((he60 + he100) * 100) / 100,
+    dias: diasConHe,
+    diasEnTope,
+    trabajadores: personas.size,
+  }
+})
+
 function iso(fecha: Date): string {
   const y = fecha.getFullYear()
   const m = String(fecha.getMonth() + 1).padStart(2, '0')
@@ -260,12 +296,31 @@ async function onGuardar() {
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-700">
         <span class="font-bold text-slate-900">Construcción Civil</span>
         <span><strong>Ord:</strong> horas ordinarias</span>
-        <span><strong class="text-indigo-700">60%:</strong> H.E. 60%</span>
-        <span><strong class="text-violet-700">100%:</strong> H.E. 100%</span>
-        <span><code class="font-bold text-rose-700">F</code> falta u otra incidencia (en Ord)</span>
+        <span><strong class="text-indigo-700">HE:</strong> horas extras del día (máx. {{ resumenHe.topeDia }} h)</span>
+        <span><strong class="text-violet-700">60/100:</strong> reparto automático, primeras {{ resumenHe.limite60 }} h al 60%</span>
+        <span><strong>Clic</strong> en el código: Labor / Falta / Descanso médico · <strong>mantener presionado</strong>: extras y banderas</span>
         <span class="inline-flex items-center gap-1">
           <span class="inline-block size-3 rounded-full border border-amber-500 bg-amber-400" />
           Cesado en el mes
+        </span>
+      </div>
+
+      <div v-if="grilla && resumenHe.dias > 0" class="flex flex-wrap items-center gap-2 text-[11px]">
+        <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-900">
+          HE del periodo: {{ resumenHe.total.toFixed(2) }} h
+        </span>
+        <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-slate-700">
+          60%: {{ resumenHe.he60.toFixed(2) }} h · 100%: {{ resumenHe.he100.toFixed(2) }} h
+        </span>
+        <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-slate-700">
+          {{ resumenHe.trabajadores }} trabajador{{ resumenHe.trabajadores === 1 ? '' : 'es' }} · {{ resumenHe.dias }} día{{ resumenHe.dias === 1 ? '' : 's' }}
+        </span>
+        <span
+          v-if="resumenHe.diasEnTope > 0"
+          class="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 font-semibold text-amber-900"
+          :title="'Revise los días que llegaron al tope antes de liquidar la planilla'"
+        >
+          {{ resumenHe.diasEnTope }} día{{ resumenHe.diasEnTope === 1 ? '' : 's' }} en el tope
         </span>
       </div>
 

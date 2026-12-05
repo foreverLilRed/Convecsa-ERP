@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.when;
 import com.convecsa.erp.common.exception.ProyectoCodigoDuplicadoException;
 import com.convecsa.erp.construccion.domain.AccionAuditoriaObra;
 import com.convecsa.erp.construccion.domain.CategoriaObrera;
+import com.convecsa.erp.construccion.domain.CodigoTareoCc;
 import com.convecsa.erp.construccion.domain.EstadoObra;
 import com.convecsa.erp.construccion.domain.EstadoPeriodoCc;
 import com.convecsa.erp.construccion.domain.EstadoVersionPresupuesto;
@@ -28,6 +30,7 @@ import com.convecsa.erp.construccion.dto.PartidaPresupuestoRequest;
 import com.convecsa.erp.construccion.dto.PersonalObraDTO;
 import com.convecsa.erp.construccion.dto.PresupuestoDTO;
 import com.convecsa.erp.construccion.dto.PresupuestoVersionRequest;
+import com.convecsa.erp.construccion.dto.TareoCcDiaDTO;
 import com.convecsa.erp.construccion.dto.TareoCcGuardarRequest;
 import com.convecsa.erp.construccion.dto.ProyectoDTO;
 import com.convecsa.erp.construccion.dto.ProyectoRequest;
@@ -42,6 +45,7 @@ import com.convecsa.erp.construccion.entity.PartidaPresupuesto;
 import com.convecsa.erp.construccion.entity.PeriodoCc;
 import com.convecsa.erp.construccion.entity.PresupuestoVersion;
 import com.convecsa.erp.construccion.entity.Proyecto;
+import com.convecsa.erp.construccion.entity.TareoCcDia;
 import com.convecsa.erp.construccion.repository.BoletaCcRepository;
 import com.convecsa.erp.construccion.repository.CcParametroAnualRepository;
 import com.convecsa.erp.construccion.repository.ContratoCcRepository;
@@ -74,6 +78,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -434,6 +439,136 @@ class ConstruccionServiceImplTest {
                 eq(AuditoriaObraRegistrar.ENTIDAD_TAREO),
                 eq(4L),
                 any());
+    }
+
+    @Test
+    void guardarTareoReparteHorasExtrasYAudita() {
+        Proyecto proyecto = proyectoExistente();
+        PeriodoCc periodo = periodoBorrador(proyecto);
+        Persona persona = obrero(30L, "Perez", "Juan");
+        ContratoCc contratoCc = contratoCc(persona);
+        when(periodoCcRepository.findByIdAndProyectoId(4L, 7L)).thenReturn(Optional.of(periodo));
+        when(tareoCcDiaRepository.findByPeriodoIdOrderByPersonaIdAscFechaAsc(4L)).thenReturn(List.of());
+        when(contratoCcRepository.findActivosByProyectoId(7L)).thenReturn(List.of(contratoCc));
+        when(proyectoRepository.findById(7L)).thenReturn(Optional.of(proyecto));
+        when(parametroRepository.findByAnio(2026)).thenReturn(Optional.of(parametrosUit()));
+        when(boletaCcRepository.findByPeriodoIdOrderByIdAsc(4L)).thenReturn(List.of());
+
+        TareoCcDiaDTO fila = TareoCcDiaDTO.builder()
+                .personaId(30L)
+                .fecha(LocalDate.of(2026, 11, 3))
+                .horasOrd(new BigDecimal("8"))
+                .he60(new BigDecimal("2"))
+                .he100(new BigDecimal("1"))
+                .codigo(CodigoTareoCc.LAB)
+                .movilidad(true)
+                .build();
+        TareoCcGuardarRequest request = new TareoCcGuardarRequest();
+        request.setDias(List.of(fila));
+
+        servicio.guardarTareo(7L, 4L, request);
+
+        ArgumentCaptor<TareoCcDia> captor = ArgumentCaptor.forClass(TareoCcDia.class);
+        verify(tareoCcDiaRepository).save(captor.capture());
+        TareoCcDia guardado = captor.getValue();
+        assertEquals(0, new BigDecimal("2.00").compareTo(guardado.getHe60()));
+        assertEquals(0, new BigDecimal("1.00").compareTo(guardado.getHe100()));
+        verify(auditoriaObraRegistrar).registrar(
+                eq(7L),
+                eq(AccionAuditoriaObra.GUARDAR_HORAS_EXTRAS),
+                eq(AuditoriaObraRegistrar.ENTIDAD_TAREO),
+                eq(4L),
+                contains("Perez, Juan"));
+    }
+
+    @Test
+    void guardarTareoAnulaHorasExtrasEnDiaNoLaborado() {
+        Proyecto proyecto = proyectoExistente();
+        PeriodoCc periodo = periodoBorrador(proyecto);
+        Persona persona = obrero(30L, "Perez", "Juan");
+        ContratoCc contratoCc = contratoCc(persona);
+        when(periodoCcRepository.findByIdAndProyectoId(4L, 7L)).thenReturn(Optional.of(periodo));
+        when(tareoCcDiaRepository.findByPeriodoIdOrderByPersonaIdAscFechaAsc(4L)).thenReturn(List.of());
+        when(contratoCcRepository.findActivosByProyectoId(7L)).thenReturn(List.of(contratoCc));
+        when(proyectoRepository.findById(7L)).thenReturn(Optional.of(proyecto));
+        when(parametroRepository.findByAnio(2026)).thenReturn(Optional.of(parametrosUit()));
+        when(boletaCcRepository.findByPeriodoIdOrderByIdAsc(4L)).thenReturn(List.of());
+
+        TareoCcDiaDTO fila = TareoCcDiaDTO.builder()
+                .personaId(30L)
+                .fecha(LocalDate.of(2026, 11, 3))
+                .horasOrd(BigDecimal.ZERO)
+                .he60(new BigDecimal("2"))
+                .he100(new BigDecimal("2"))
+                .codigo(CodigoTareoCc.F)
+                .build();
+        TareoCcGuardarRequest request = new TareoCcGuardarRequest();
+        request.setDias(List.of(fila));
+
+        servicio.guardarTareo(7L, 4L, request);
+
+        ArgumentCaptor<TareoCcDia> captor = ArgumentCaptor.forClass(TareoCcDia.class);
+        verify(tareoCcDiaRepository).save(captor.capture());
+        assertEquals(0, BigDecimal.ZERO.compareTo(captor.getValue().getHe60()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(captor.getValue().getHe100()));
+    }
+
+    @Test
+    void guardarTareoRechazaHorasExtrasSobreElTope() {
+        Proyecto proyecto = proyectoExistente();
+        PeriodoCc periodo = periodoBorrador(proyecto);
+        Persona persona = obrero(30L, "Perez", "Juan");
+        ContratoCc contratoCc = contratoCc(persona);
+        when(periodoCcRepository.findByIdAndProyectoId(4L, 7L)).thenReturn(Optional.of(periodo));
+        when(tareoCcDiaRepository.findByPeriodoIdOrderByPersonaIdAscFechaAsc(4L)).thenReturn(List.of());
+        when(contratoCcRepository.findActivosByProyectoId(7L)).thenReturn(List.of(contratoCc));
+        when(parametroRepository.findByAnio(2026)).thenReturn(Optional.of(parametrosUit()));
+
+        TareoCcDiaDTO fila = TareoCcDiaDTO.builder()
+                .personaId(30L)
+                .fecha(LocalDate.of(2026, 11, 3))
+                .horasOrd(new BigDecimal("8"))
+                .he60(new BigDecimal("3"))
+                .he100(new BigDecimal("3"))
+                .codigo(CodigoTareoCc.LAB)
+                .build();
+        TareoCcGuardarRequest request = new TareoCcGuardarRequest();
+        request.setDias(List.of(fila));
+
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class, () -> servicio.guardarTareo(7L, 4L, request));
+        assertTrue(error.getMessage().contains("tope de 4.00 h"));
+        assertTrue(error.getMessage().contains("Perez, Juan"));
+    }
+
+    private static PeriodoCc periodoBorrador(Proyecto proyecto) {
+        PeriodoCc periodo = new PeriodoCc();
+        periodo.setId(4L);
+        periodo.setProyecto(proyecto);
+        periodo.setFechaDesde(LocalDate.of(2026, 11, 2));
+        periodo.setFechaHasta(LocalDate.of(2026, 11, 8));
+        periodo.setEstado(EstadoPeriodoCc.BORRADOR);
+        return periodo;
+    }
+
+    private static Persona obrero(Long id, String apellidos, String nombres) {
+        Persona persona = new Persona();
+        persona.setId(id);
+        persona.setApellidos(apellidos);
+        persona.setNombres(nombres);
+        persona.setNumeroDocumento("7000000" + id);
+        return persona;
+    }
+
+    private static ContratoCc contratoCc(Persona persona) {
+        Contrato contrato = new Contrato();
+        contrato.setId(90L);
+        contrato.setPersona(persona);
+        contrato.setFechaInicio(LocalDate.of(2026, 1, 1));
+        ContratoCc cc = new ContratoCc();
+        cc.setContrato(contrato);
+        cc.setCategoria(CategoriaObrera.OPERARIO);
+        return cc;
     }
 
     @Test
