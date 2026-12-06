@@ -69,7 +69,14 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     @Query("SELECT c FROM Contrato c WHERE c.persona.id = :personaId ORDER BY c.id DESC")
     List<Contrato> findByPersonaIdOrderByIdDesc(@Param("personaId") Long personaId);
 
-    @EntityGraph(attributePaths = {"persona", "persona.cuentasBancarias", "tipoPlantilla", "categoriaContrato", "categoriaContrato.regimenLaboral"})
+    @EntityGraph(attributePaths = {
+            "persona",
+            "persona.cuentasBancarias",
+            "tipoPlantilla",
+            "categoriaContrato",
+            "categoriaContrato.regimenLaboral",
+            "construccionCivil"
+    })
     @Query("""
             SELECT c FROM Contrato c
             WHERE c.activo = true

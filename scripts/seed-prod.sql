@@ -220,7 +220,7 @@ SELECT
         ELSE 'ASISTIO'
     END,
     CASE
-        WHEN EXTRACT(ISODOW FROM d) = 7 THEN 'SM'
+        WHEN EXTRACT(ISODOW FROM d) = 7 THEN 'D'
         WHEN ((EXTRACT(DAY FROM d)::int + c.persona_id) % 29) = 0 THEN 'F'
         WHEN ((EXTRACT(DAY FROM d)::int + c.persona_id) % 37) = 0 THEN 'DM'
         ELSE 'A'
@@ -247,7 +247,7 @@ ON CONFLICT (persona_id, fecha) DO NOTHING;
 INSERT INTO asistencia_concepto_variable (persona_id, contrato_id, anio, mes, tipo, monto, detalle)
 SELECT
     c.persona_id, c.id, 2026, v.mes,
-    (ARRAY['HORAS_EXTRAS_25','BONO_PRODUCTIVIDAD','REFRIGERIO'])[1 + (c.persona_id % 3)],
+    (ARRAY['COMISION','TRABAJO_NOCTURNO','ASIGNACION_ALIMENTACION'])[1 + (c.persona_id % 3)],
     (ARRAY[120.00, 250.00, 80.00])[1 + (c.persona_id % 3)],
     'Concepto variable generado por el seeder'
 FROM contrato c

@@ -150,11 +150,17 @@ public class NominaServiceImpl implements InterfazNominaService {
         List<Contrato> vigentes = contratoRepository.findVigentesEnRango(inicio, fin);
         Map<Long, Contrato> porPersona = new LinkedHashMap<>();
         for (Contrato contrato : vigentes) {
+            // Los contratos de construcción civil se liquidan en la planilla RCC de la obra,
+            // no en la nómina administrativa: aquí no llevan boleta.
+            if (contrato.getConstruccionCivil() != null) {
+                continue;
+            }
             Long personaId = contrato.getPersona().getId();
             porPersona.putIfAbsent(personaId, contrato);
         }
         if (porPersona.isEmpty()) {
-            throw new IllegalArgumentException("No hay contratos activos vigentes en el periodo");
+            throw new IllegalArgumentException(
+                    "No hay contratos administrativos activos vigentes en el periodo");
         }
         Afp afpDefault = afpRepository.findByCodigo(AFP_DEFAULT)
                 .orElseThrow(() -> new IllegalArgumentException("No se encontró el catálogo ONP"));
