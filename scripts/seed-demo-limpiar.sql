@@ -38,4 +38,7 @@ WHERE persona_id IN (
 DELETE FROM persona
 WHERE tipo_documento = 'DNI' AND numero_documento ~ '^90000[0-9]{3}$';
 
+DELETE FROM usuarios
+WHERE username IN ('residente.demo', 'supervisor.demo', 'almacen.demo', 'soma.demo');
+
 COMMIT;

@@ -121,4 +121,18 @@ WHERE p.numero_documento::int BETWEEN 90000001 AND 90000030
   AND c.activo
 ON CONFLICT (persona_id, fecha) DO NOTHING;
 
+-- Usuarios de prueba para asignar como Personal Operativo en una obra.
+-- Contraseña para todos: Convecsa2026!
+INSERT INTO usuarios (username, correo, password_hash, rol, activo)
+VALUES
+    ('residente.demo', 'residente.demo@convecsa.pe',
+     '$2b$10$Ummi/R/Giwc8a30El2jROerG8zn1qQQNEO3QHJ5VD2IZSXRkRGL5S', 'RESIDENTE', TRUE),
+    ('supervisor.demo', 'supervisor.demo@convecsa.pe',
+     '$2b$10$Ummi/R/Giwc8a30El2jROerG8zn1qQQNEO3QHJ5VD2IZSXRkRGL5S', 'SUPERVISOR', TRUE),
+    ('almacen.demo', 'almacen.demo@convecsa.pe',
+     '$2b$10$Ummi/R/Giwc8a30El2jROerG8zn1qQQNEO3QHJ5VD2IZSXRkRGL5S', 'ALMACEN', TRUE),
+    ('soma.demo', 'soma.demo@convecsa.pe',
+     '$2b$10$Ummi/R/Giwc8a30El2jROerG8zn1qQQNEO3QHJ5VD2IZSXRkRGL5S', 'INGENIERO_SOMA', TRUE)
+ON CONFLICT (username) DO NOTHING;
+
 COMMIT;
