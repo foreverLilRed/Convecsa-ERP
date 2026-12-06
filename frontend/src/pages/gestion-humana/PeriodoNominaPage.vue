@@ -336,7 +336,10 @@ async function onImportarExcel(event: Event) {
         `${resumen.aplicadas} filas aplicadas, ${resumen.errores} con error.${detalle ? ` ${detalle}` : ''}`,
       )
     } else {
-      toast.success(`${resumen.aplicadas} filas aplicadas.`)
+      const fichas = resumen.fichasActualizadas > 0
+        ? ` · ${resumen.fichasActualizadas} ficha${resumen.fichasActualizadas === 1 ? '' : 's'} actualizada${resumen.fichasActualizadas === 1 ? '' : 's'}`
+        : ''
+      toast.success(`${resumen.aplicadas} filas aplicadas${fichas}.`)
     }
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'No se pudo importar el Excel.')
@@ -571,6 +574,13 @@ onMounted(() => {
         <UploadIcon data-icon="inline-start" />
         Importar Excel
       </Button>
+      <p
+        v-if="esBorrador && (periodo?.cantidadBoletas ?? 0) > 0"
+        class="basis-full text-xs text-slate-500"
+      >
+        La plantilla incluye régimen previsional (ONP/AFP), CUSPP y tipo de comisión AFP. Las columnas
+        son opcionales: si se dejan vacías se mantiene lo que ya tiene la boleta y la ficha.
+      </p>
       <input
         ref="excelInput"
         class="hidden"

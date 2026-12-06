@@ -11,6 +11,9 @@ public class PlanillaExcelFila {
     private Integer diasTrabajados;
     private Boolean aplicaAsigFamiliar;
     private String afp;
+    private String regimenPrevisional;
+    private String cuspp;
+    private String tipoComisionAfp;
     private String error;
     private final List<BoletaConceptoExtraRequest> extras = new ArrayList<>();
 
@@ -52,6 +55,30 @@ public class PlanillaExcelFila {
 
     public void setAfp(String afp) {
         this.afp = afp;
+    }
+
+    public String getRegimenPrevisional() {
+        return regimenPrevisional;
+    }
+
+    public void setRegimenPrevisional(String regimenPrevisional) {
+        this.regimenPrevisional = regimenPrevisional;
+    }
+
+    public String getCuspp() {
+        return cuspp;
+    }
+
+    public void setCuspp(String cuspp) {
+        this.cuspp = cuspp;
+    }
+
+    public String getTipoComisionAfp() {
+        return tipoComisionAfp;
+    }
+
+    public void setTipoComisionAfp(String tipoComisionAfp) {
+        this.tipoComisionAfp = tipoComisionAfp;
     }
 
     public String getError() {

@@ -9,5 +9,6 @@ import lombok.Getter;
 public class PlanillaImportResumenDTO {
     private final int aplicadas;
     private final int errores;
+    private final int fichasActualizadas;
     private final List<String> detalles;
 }

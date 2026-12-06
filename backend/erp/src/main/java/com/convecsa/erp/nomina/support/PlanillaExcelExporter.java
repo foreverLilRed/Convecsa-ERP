@@ -40,6 +40,9 @@ public class PlanillaExcelExporter {
                 numero(fila, 3, BigDecimal.valueOf(boleta.getDiasTrabajados()));
                 texto(fila, 4, boleta.isAplicaAsigFamiliar() ? "SI" : "NO");
                 texto(fila, 5, boleta.getAfp() == null ? "" : boleta.getAfp().getCodigo());
+                texto(fila, 6, regimenPrevisional(boleta));
+                texto(fila, 7, nulo(boleta.getPersona().getCuspp()));
+                texto(fila, 8, tipoComisionAfp(boleta));
                 List<BoletaConcepto> extras = boleta.getConceptos() == null ? List.of() : boleta.getConceptos().stream()
                         .filter(concepto -> concepto.getOrigen() == OrigenConcepto.MANUAL)
                         .toList();
@@ -48,8 +51,8 @@ public class PlanillaExcelExporter {
                         continue;
                     }
                     BoletaConcepto extra = extras.get(i);
-                    texto(fila, 6 + i * 2, extra.getCategoria().name() + ":" + extra.getLabel());
-                    numero(fila, 7 + i * 2, extra.getMonto());
+                    texto(fila, 9 + i * 2, extra.getCategoria().name() + ":" + extra.getLabel());
+                    numero(fila, 10 + i * 2, extra.getMonto());
                 }
             }
             autoSize(planilla, encabezadosPlanilla().length);
@@ -80,6 +83,7 @@ public class PlanillaExcelExporter {
     static String[] encabezadosPlanilla() {
         return new String[] {
             "dni", "trabajador", "cargo", "dias_trabajados", "asignacion_familiar", "afp",
+            "regimen_previsional", "cuspp", "tipo_comision_afp",
             "concepto_1", "monto_1", "concepto_2", "monto_2", "concepto_3", "monto_3",
             "concepto_4", "monto_4", "concepto_5", "monto_5"
         };
@@ -87,6 +91,24 @@ public class PlanillaExcelExporter {
 
     private static String nulo(String valor) {
         return valor == null ? "" : valor;
+    }
+
+    /** Régimen previsional legible para la plantilla: ONP o AFP. */
+    private static String regimenPrevisional(BoletaPago boleta) {
+        if (boleta.getAfp() == null) {
+            return "";
+        }
+        return boleta.getAfp().isEsOnp() ? "ONP" : "AFP";
+    }
+
+    /** Tipo de comisión AFP que usa el cálculo; en ONP no aplica. */
+    private static String tipoComisionAfp(BoletaPago boleta) {
+        if (boleta.getAfp() == null || boleta.getAfp().isEsOnp()) {
+            return "";
+        }
+        return boleta.getPersona().getTipoComisionAfp() == null
+                ? ""
+                : boleta.getPersona().getTipoComisionAfp().name();
     }
 
     private static void escribirEncabezado(Sheet hoja, String[] columnas) {

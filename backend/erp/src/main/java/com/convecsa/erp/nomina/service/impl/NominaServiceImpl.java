@@ -18,6 +18,7 @@ import com.convecsa.erp.nomina.domain.CategoriaConcepto;
 import com.convecsa.erp.nomina.domain.EstadoBoletaPago;
 import com.convecsa.erp.nomina.domain.EstadoPeriodoNomina;
 import com.convecsa.erp.nomina.domain.OrigenConcepto;
+import com.convecsa.erp.nomina.domain.TipoComisionAfp;
 import com.convecsa.erp.nomina.dto.AfpDTO;
 import com.convecsa.erp.nomina.dto.AsientoContableDTO;
 import com.convecsa.erp.nomina.dto.BoletaConceptoDTO;
@@ -270,6 +271,7 @@ public class NominaServiceImpl implements InterfazNominaService {
         List<Afp> catalogoAfp = afpRepository.findByActivoTrueOrderByIdAsc();
         int aplicadas = 0;
         int errores = 0;
+        int fichasActualizadas = 0;
         List<String> detalles = new ArrayList<>();
         for (PlanillaExcelFila fila : filas) {
             BoletaPago boleta = null;
@@ -284,6 +286,10 @@ public class NominaServiceImpl implements InterfazNominaService {
                 asegurarBoletaEditable(boleta);
                 BoletaUpdateRequest request = toUpdateRequest(fila, boleta, catalogoAfp);
                 aplicarActualizacionBoleta(boleta, request);
+                if (actualizarFichaPrevisional(fila, boleta)) {
+                    entityManager.merge(boleta.getPersona());
+                    fichasActualizadas++;
+                }
                 aplicadas++;
             } catch (Exception exception) {
                 if (boleta != null && entityManager.contains(boleta)) {
@@ -294,7 +300,7 @@ public class NominaServiceImpl implements InterfazNominaService {
                 detalles.add("Fila " + fila.getFilaExcel() + ": " + mensaje);
             }
         }
-        return new PlanillaImportResumenDTO(aplicadas, errores, detalles);
+        return new PlanillaImportResumenDTO(aplicadas, errores, fichasActualizadas, detalles);
     }
 
     @Override
@@ -568,9 +574,45 @@ public class NominaServiceImpl implements InterfazNominaService {
         request.setDiasTrabajados(fila.getDiasTrabajados() == null ? boleta.getDiasTrabajados() : fila.getDiasTrabajados());
         request.setAplicaAsigFamiliar(
                 fila.getAplicaAsigFamiliar() == null ? boleta.isAplicaAsigFamiliar() : fila.getAplicaAsigFamiliar());
-        request.setAfpId(resolverAfp(fila.getAfp(), boleta.getAfp(), catalogoAfp).getId());
+        request.setAfpId(resolverAfp(fila, boleta, catalogoAfp).getId());
         request.setExtras(fila.getExtras());
         return request;
+    }
+
+    /**
+     * Resuelve la AFP de la fila combinando el régimen explícito y el código de AFP.
+     * Sin régimen se usa el código como antes; con ONP manda la AFP marcada como ONP,
+     * y con AFP se valida que el código informado sea de una AFP.
+     */
+    static Afp resolverAfp(PlanillaExcelFila fila, BoletaPago boleta, List<Afp> catalogo) {
+        String regimen = fila.getRegimenPrevisional();
+        if (regimen == null) {
+            return resolverAfp(fila.getAfp(), boleta.getAfp(), catalogo);
+        }
+        if (regimen.equals("ONP")) {
+            return catalogo.stream()
+                    .filter(Afp::isEsOnp)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("No hay AFP ONP activa en el catálogo"));
+        }
+        Afp porCodigo = afpPorCodigo(fila.getAfp(), catalogo);
+        Afp afp = porCodigo == null ? boleta.getAfp() : porCodigo;
+        if (afp == null || afp.isEsOnp()) {
+            throw new IllegalArgumentException(
+                    "El régimen AFP requiere una AFP válida; indique el código en la columna afp");
+        }
+        return afp;
+    }
+
+    private static Afp afpPorCodigo(String valor, List<Afp> catalogo) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String needle = valor.trim();
+        return catalogo.stream()
+                .filter(afp -> afp.getCodigo().equalsIgnoreCase(needle) || afp.getLabel().equalsIgnoreCase(needle))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("AFP inválida: " + valor));
     }
 
     private static Afp resolverAfp(String valor, Afp actual, List<Afp> catalogo) {
@@ -580,11 +622,40 @@ public class NominaServiceImpl implements InterfazNominaService {
             }
             return actual;
         }
-        String needle = valor.trim();
-        return catalogo.stream()
-                .filter(afp -> afp.getCodigo().equalsIgnoreCase(needle) || afp.getLabel().equalsIgnoreCase(needle))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("AFP inválida: " + valor));
+        return afpPorCodigo(valor, catalogo);
+    }
+
+    /**
+     * Actualiza la ficha del trabajador con los datos previsionales de la fila.
+     * Solo toca lo que venga informado, para no pisar la ficha con celdas vacías.
+     */
+    static boolean actualizarFichaPrevisional(PlanillaExcelFila fila, BoletaPago boleta) {
+        Persona persona = boleta.getPersona();
+        boolean cambio = false;
+        if (fila.getCuspp() != null && !fila.getCuspp().equals(persona.getCuspp())) {
+            persona.setCuspp(fila.getCuspp());
+            cambio = true;
+        }
+        String tipo = tipoComisionDe(fila);
+        if (tipo != null) {
+            TipoComisionAfp nuevo = TipoComisionAfp.valueOf(tipo);
+            if (persona.getTipoComisionAfp() != nuevo) {
+                persona.setTipoComisionAfp(nuevo);
+                cambio = true;
+            }
+        }
+        if (boleta.getAfp() != null && fila.getRegimenPrevisional() != null) {
+            String codigo = boleta.getAfp().getCodigo();
+            if (!codigo.equals(persona.getPension())) {
+                persona.setPension(codigo);
+                cambio = true;
+            }
+        }
+        return cambio;
+    }
+
+    private static String tipoComisionDe(PlanillaExcelFila fila) {
+        return fila.getTipoComisionAfp();
     }
 
     private static String normalizarDni(String valor) {

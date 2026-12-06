@@ -64,6 +64,9 @@ public class PlanillaExcelParser {
                     fila.setDiasTrabajados(entero(texto(row, columnas.get("dias_trabajados"), formatter, evaluator)));
                     fila.setAplicaAsigFamiliar(booleano(texto(row, columnas.get("asignacion_familiar"), formatter, evaluator)));
                     fila.setAfp(texto(row, columnas.get("afp"), formatter, evaluator));
+                    fila.setRegimenPrevisional(regimen(texto(row, columnas.get("regimen_previsional"), formatter, evaluator)));
+                    fila.setCuspp(cuspp(texto(row, columnas.get("cuspp"), formatter, evaluator)));
+                    fila.setTipoComisionAfp(tipoComision(texto(row, columnas.get("tipo_comision_afp"), formatter, evaluator)));
                     for (int extra = 1; extra <= PlanillaExcelExporter.EXTRAS; extra++) {
                         String label = texto(row, columnas.get("concepto_" + extra), formatter, evaluator);
                         String montoTexto = texto(row, columnas.get("monto_" + extra), formatter, evaluator);
@@ -164,6 +167,49 @@ public class PlanillaExcelParser {
             return false;
         }
         throw new IllegalArgumentException("Asignación familiar inválida: " + valor);
+    }
+
+    /** Régimen previsional: ONP o AFP. Vacío deja el valor actual de la boleta. */
+    private static String regimen(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String normalizado = valor.trim().toUpperCase(Locale.ROOT);
+        if (normalizado.equals("ONP") || normalizado.equals("AFP")) {
+            return normalizado;
+        }
+        throw new IllegalArgumentException("Régimen previsional inválido: " + valor);
+    }
+
+    /**
+     * CUSPP: código alfanumérico de hasta 12 caracteres, como lo emite la AFP.
+     * Se acepta cualquier largo porque hay códigos históricos más cortos.
+     * Vacío deja el valor actual de la ficha.
+     */
+    private static String cuspp(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String limpio = valor.trim().replace(" ", "").toUpperCase(Locale.ROOT);
+        if (!limpio.matches("[A-Z0-9]{1,12}")) {
+            throw new IllegalArgumentException("CUSPP inválido: " + valor);
+        }
+        return limpio;
+    }
+
+    /** Tipo de comisión AFP: FLUJO, MIXTA o NO_APLICA. Vacío deja el valor actual. */
+    private static String tipoComision(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String normalizado = valor.trim().toUpperCase(Locale.ROOT)
+                .replace(" ", "_")
+                .replace("-", "_");
+        if (normalizado.equals("FLUJO") || normalizado.equals("MIXTA")
+                || normalizado.equals("NO_APLICA") || normalizado.equals("NOAPLICA")) {
+            return normalizado.startsWith("NO") ? "NO_APLICA" : normalizado;
+        }
+        throw new IllegalArgumentException("Tipo de comisión AFP inválido: " + valor);
     }
 
     private static CategoriaConcepto categoriaDe(String label) {

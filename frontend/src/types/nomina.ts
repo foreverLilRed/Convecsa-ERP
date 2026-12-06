@@ -122,6 +122,7 @@ export type BoletaEnvioResumen = {
 export type PlanillaImportResumen = {
   aplicadas: number
   errores: number
+  fichasActualizadas: number
   detalles: string[]
 }
 

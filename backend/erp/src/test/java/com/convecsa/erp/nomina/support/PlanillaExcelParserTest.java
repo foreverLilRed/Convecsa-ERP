@@ -33,8 +33,8 @@ class PlanillaExcelParserTest {
             fila.createCell(3).setCellValue(28);
             fila.createCell(4).setCellValue("SI");
             fila.createCell(5).setCellValue("ONP");
-            fila.createCell(6).setCellValue("DESCUENTO:Adelanto");
-            fila.createCell(7).setCellValue(150);
+            fila.createCell(9).setCellValue("DESCUENTO:Adelanto");
+            fila.createCell(10).setCellValue(150);
         });
 
         List<PlanillaExcelFila> filas = parser.parse(archivo, "planilla.xlsx");
@@ -48,6 +48,98 @@ class PlanillaExcelParserTest {
         assertEquals(CategoriaConcepto.DESCUENTO, fila.getExtras().get(0).getCategoria());
         assertEquals("Adelanto", fila.getExtras().get(0).getLabel());
         assertEquals(0, new BigDecimal("150").compareTo(fila.getExtras().get(0).getMonto()));
+    }
+
+    @Test
+    void leeDatosPrevisionalesDeLaPlantilla() throws Exception {
+        byte[] archivo = libro((libro) -> {
+            Sheet hoja = libro.createSheet("Planilla");
+            Row encabezado = hoja.createRow(0);
+            String[] columnas = PlanillaExcelExporter.encabezadosPlanilla();
+            for (int i = 0; i < columnas.length; i++) {
+                encabezado.createCell(i).setCellValue(columnas[i]);
+            }
+            Row fila = hoja.createRow(1);
+            fila.createCell(0).setCellValue("90000001");
+            fila.createCell(3).setCellValue(30);
+            fila.createCell(4).setCellValue("SI");
+            fila.createCell(5).setCellValue("INTEGRA");
+            fila.createCell(6).setCellValue("AFP");
+            fila.createCell(7).setCellValue("123456789012");
+            fila.createCell(8).setCellValue("mixta");
+        });
+
+        PlanillaExcelFila fila = parser.parse(archivo, "planilla.xlsx").get(0);
+        assertEquals("AFP", fila.getRegimenPrevisional());
+        assertEquals("123456789012", fila.getCuspp());
+        assertEquals("MIXTA", fila.getTipoComisionAfp());
+    }
+
+    @Test
+    void aceptaPlantillaAntiguaSinColumnasPrevisionales() throws Exception {
+        byte[] archivo = libro((libro) -> {
+            Sheet hoja = libro.createSheet("Planilla");
+            Row encabezado = hoja.createRow(0);
+            encabezado.createCell(0).setCellValue("dni");
+            encabezado.createCell(1).setCellValue("dias_trabajados");
+            encabezado.createCell(2).setCellValue("afp");
+            Row fila = hoja.createRow(1);
+            fila.createCell(0).setCellValue("90000001");
+            fila.createCell(1).setCellValue(30);
+            fila.createCell(2).setCellValue("ONP");
+        });
+
+        PlanillaExcelFila fila = parser.parse(archivo, "planilla.xlsx").get(0);
+        assertEquals("ONP", fila.getAfp());
+        assertEquals(null, fila.getRegimenPrevisional());
+        assertEquals(null, fila.getCuspp());
+        assertEquals(null, fila.getTipoComisionAfp());
+        assertEquals(null, fila.getError());
+    }
+
+    @Test
+    void aceptaCusppCortoDeDatosHistoricos() throws Exception {
+        byte[] archivo = libro((libro) -> {
+            Sheet hoja = libro.createSheet("Planilla");
+            Row encabezado = hoja.createRow(0);
+            String[] columnas = PlanillaExcelExporter.encabezadosPlanilla();
+            for (int i = 0; i < columnas.length; i++) {
+                encabezado.createCell(i).setCellValue(columnas[i]);
+            }
+            Row fila = hoja.createRow(1);
+            fila.createCell(0).setCellValue("90000001");
+            fila.createCell(7).setCellValue("867654523");
+        });
+
+        PlanillaExcelFila fila = parser.parse(archivo, "planilla.xlsx").get(0);
+        assertEquals(null, fila.getError());
+        assertEquals("867654523", fila.getCuspp());
+    }
+
+    @Test
+    void marcaErrorConDatosPrevisionalesInvalidos() throws Exception {
+        byte[] archivo = libro((libro) -> {
+            Sheet hoja = libro.createSheet("Planilla");
+            Row encabezado = hoja.createRow(0);
+            String[] columnas = PlanillaExcelExporter.encabezadosPlanilla();
+            for (int i = 0; i < columnas.length; i++) {
+                encabezado.createCell(i).setCellValue(columnas[i]);
+            }
+            Row regimenMalo = hoja.createRow(1);
+            regimenMalo.createCell(0).setCellValue("90000001");
+            regimenMalo.createCell(6).setCellValue("SIS");
+            Row cusppMalo = hoja.createRow(2);
+            cusppMalo.createCell(0).setCellValue("90000002");
+            cusppMalo.createCell(7).setCellValue("1234567890123456");
+            Row comisionMala = hoja.createRow(3);
+            comisionMala.createCell(0).setCellValue("90000003");
+            comisionMala.createCell(8).setCellValue("SEMIFLUJO");
+        });
+
+        List<PlanillaExcelFila> filas = parser.parse(archivo, "planilla.xlsx");
+        assertTrue(filas.get(0).getError().contains("Régimen previsional"));
+        assertTrue(filas.get(1).getError().contains("CUSPP"));
+        assertTrue(filas.get(2).getError().contains("Tipo de comisión"));
     }
 
     @Test
