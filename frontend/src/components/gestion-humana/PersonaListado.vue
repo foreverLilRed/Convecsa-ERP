@@ -489,6 +489,15 @@ function indicadorLabel(seccion: string, indicador: IndicadorSeccion): string {
                   size="sm"
                   class="h-8 px-3"
                   type="button"
+                  @click="router.push({ name: 'gh-persona-ficha', params: { id: persona.id } })"
+                >
+                  Ficha 360
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="h-8 px-3"
+                  type="button"
                   @click="emit('edit', persona.id)"
                 >
                   Editar

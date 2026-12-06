@@ -35,6 +35,15 @@ public interface BoletaPagoRepository extends JpaRepository<BoletaPago, Long> {
     @Query("SELECT COALESCE(SUM(b.totalAportesEmpleador), 0) FROM BoletaPago b WHERE b.periodo.id = :periodoId")
     BigDecimal sumAportesEmpleadorByPeriodoId(@Param("periodoId") Long periodoId);
 
+    /** Últimas boletas de una persona, para la ficha 360. */
+    @EntityGraph(attributePaths = {"periodo", "afp"})
+    @Query("""
+            SELECT b FROM BoletaPago b
+            WHERE b.persona.id = :personaId
+            ORDER BY b.periodo.anio DESC, b.periodo.mes DESC, b.id DESC
+            """)
+    List<BoletaPago> findUltimasPorPersona(@Param("personaId") Long personaId, Pageable pageable);
+
     @EntityGraph(attributePaths = {
             "periodo",
             "persona",

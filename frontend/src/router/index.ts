@@ -18,6 +18,7 @@ import NominasPage from '@/pages/gestion-humana/NominasPage.vue'
 import OnboardingPage from '@/pages/gestion-humana/OnboardingPage.vue'
 import PeriodoNominaPage from '@/pages/gestion-humana/PeriodoNominaPage.vue'
 import PersonalPage from '@/pages/gestion-humana/PersonalPage.vue'
+import PersonaFicha360Page from '@/pages/gestion-humana/PersonaFicha360Page.vue'
 import PlantillasContratoPage from '@/pages/gestion-humana/PlantillasContratoPage.vue'
 import PlantillaContratoEditorPage from '@/pages/gestion-humana/PlantillaContratoEditorPage.vue'
 import ManualesMofPage from '@/pages/gestion-humana/ManualesMofPage.vue'
@@ -240,6 +241,12 @@ const router = createRouter({
           path: 'gestion-humana/nominas/:id(\\d+)',
           name: 'gh-nomina-detalle',
           component: PeriodoNominaPage,
+          props: true,
+        },
+        {
+          path: 'gestion-humana/personal/:id(\\d+)',
+          name: 'gh-persona-ficha',
+          component: PersonaFicha360Page,
           props: true,
         },
         {

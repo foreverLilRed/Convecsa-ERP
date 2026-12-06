@@ -104,4 +104,13 @@ public interface VacacionSolicitudRepository extends JpaRepository<VacacionSolic
 
     @Query("SELECT COALESCE(SUM(v.diasSolicitados), 0) FROM VacacionSolicitud v WHERE v.estado = :estado")
     long sumDiasByEstado(@Param("estado") EstadoVacacion estado);
+
+    /** Solicitudes de una persona, más recientes primero, para la ficha 360. */
+    @EntityGraph(attributePaths = {"contrato"})
+    @Query("""
+            SELECT v FROM VacacionSolicitud v
+            WHERE v.persona.id = :personaId
+            ORDER BY v.fechaInicio DESC, v.id DESC
+            """)
+    List<VacacionSolicitud> findByPersonaIdOrderByFechaInicioDesc(@Param("personaId") Long personaId);
 }

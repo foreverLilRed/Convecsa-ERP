@@ -34,6 +34,10 @@ const visibleNavItems = computed<NavGroup[]>(() =>
 function isGroupActive(group: NavGroup): boolean {
   return getGroupIdForRouteName(route.name) === group.id
 }
+
+function isChildActive(childName: string): boolean {
+  return route.name === childName
+}
 </script>
 
 <template>
@@ -57,11 +61,37 @@ function isGroupActive(group: NavGroup): boolean {
           <component :is="item.icon" class="size-4 shrink-0 text-palette-royal" />
           <span>{{ item.label }}</span>
         </p>
-        <ul class="mt-1 space-y-0.5">
+
+        <!-- Con subgrupos: encabezado de área y sus enlaces -->
+        <template v-if="item.subgroups?.length">
+          <div v-for="bloque in item.subgroups" :key="bloque.id" class="mt-1 first:mt-0">
+            <p class="px-3 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400/90">
+              {{ bloque.label }}
+            </p>
+            <ul class="space-y-0.5">
+              <li v-for="child in bloque.items" :key="child.name">
+                <RouterLink
+                  :to="{ name: child.name }"
+                  class="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm text-slate-500 transition-colors duration-150 hover:bg-palette-ice hover:text-palette-navy"
+                  :class="isChildActive(child.name) ? '!bg-palette-ice !text-palette-navy !font-medium' : ''"
+                  active-class="!bg-palette-ice !text-palette-navy !font-medium"
+                  @click="emit('close')"
+                >
+                  <component :is="child.icon" class="size-4 shrink-0 text-palette-royal" />
+                  <span>{{ child.label }}</span>
+                </RouterLink>
+              </li>
+            </ul>
+          </div>
+        </template>
+
+        <!-- Sin subgrupos: lista plana -->
+        <ul v-else class="mt-1 space-y-0.5">
           <li v-for="child in item.children" :key="child.name">
             <RouterLink
               :to="{ name: child.name }"
               class="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm text-slate-500 transition-colors duration-150 hover:bg-palette-ice hover:text-palette-navy"
+              :class="isChildActive(child.name) ? '!bg-palette-ice !text-palette-navy !font-medium' : ''"
               active-class="!bg-palette-ice !text-palette-navy !font-medium"
               @click="emit('close')"
             >

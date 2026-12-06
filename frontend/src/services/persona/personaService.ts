@@ -1,5 +1,5 @@
 import { apiRequest, downloadAuthenticatedFile } from '@/services/http'
-import type { PagedResponse, PersonaDTO, PersonaListQuery, PersonaRequest, PersonaResumenDTO } from '@/types/persona'
+import type { PagedResponse, PersonaDTO, PersonaFicha360, PersonaListQuery, PersonaRequest, PersonaResumenDTO } from '@/types/persona'
 
 export type PersonaLinkInvitadoDTO = {
   id: number
@@ -30,6 +30,10 @@ export function crearPersona(request: PersonaRequest): Promise<PersonaDTO> {
 
 export function obtenerPersona(id: number): Promise<PersonaDTO> {
   return apiRequest<PersonaDTO>(`/api/gestion-humana/personas/${id}`)
+}
+
+export function obtenerFicha360(id: number): Promise<PersonaFicha360> {
+  return apiRequest<PersonaFicha360>(`/api/gestion-humana/personas/${id}/ficha360`)
 }
 
 export function actualizarPersona(id: number, request: PersonaRequest): Promise<PersonaDTO> {

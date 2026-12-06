@@ -2,10 +2,12 @@ package com.convecsa.erp.persona.controller;
 
 import com.convecsa.erp.common.web.PagedResponse;
 import com.convecsa.erp.persona.dto.PersonaDTO;
+import com.convecsa.erp.persona.dto.PersonaFicha360DTO;
 import com.convecsa.erp.persona.dto.PersonaListQuery;
 import com.convecsa.erp.persona.dto.PersonaRequest;
 import com.convecsa.erp.persona.dto.PersonaResumenDTO;
 import com.convecsa.erp.persona.service.InterfazPersonaService;
+import com.convecsa.erp.persona.service.impl.PersonaFicha360Service;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PersonaController {
 
     private final InterfazPersonaService personaService;
+    private final PersonaFicha360Service personaFicha360Service;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -56,6 +59,12 @@ public class PersonaController {
     @GetMapping("/{id}")
     public PersonaDTO obtener(@PathVariable Long id) {
         return personaService.obtener(id);
+    }
+
+    /** Vista 360: datos, contratos, asistencias del mes, boletas, vacaciones y documentos. */
+    @GetMapping("/{id}/ficha360")
+    public PersonaFicha360DTO ficha360(@PathVariable Long id) {
+        return personaFicha360Service.obtener(id);
     }
 
     @PutMapping("/{id}")

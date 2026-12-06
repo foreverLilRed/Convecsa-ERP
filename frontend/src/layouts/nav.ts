@@ -5,6 +5,7 @@ import {
   BookOpenTextIcon,
   BoxesIcon,
   Building2Icon,
+  CalculatorIcon,
   CalendarCheckIcon,
   ChartLineIcon,
   ClipboardListIcon,
@@ -34,12 +35,22 @@ export type NavChild = {
   icon: Component
 }
 
+/** Bloque con encabezado dentro de un grupo, para separar áreas del mismo módulo. */
+export type NavSubgroup = {
+  id: string
+  label: string
+  items: NavChild[]
+}
+
 export type NavGroup = {
   kind: 'group'
   id: string
   label: string
   icon: Component
+  /** Lista plana de todos los enlaces del grupo, usada por las búsquedas por nombre de ruta. */
   children: NavChild[]
+  /** Orden y encabezados del menú. Si falta, se renderiza `children` directamente. */
+  subgroups?: NavSubgroup[]
   roles?: RolUsuario[]
 }
 
@@ -48,28 +59,52 @@ export type NavItem = NavGroup
 export const navItems: NavItem[] = [
   {
     kind: 'group',
-    id: 'gestion-humana',
-    label: 'Gestión Humana',
+    id: 'rrhh',
+    label: 'Recursos Humanos',
     icon: UsersIcon,
     children: [
       { name: 'gh-personal', label: 'Personal', path: '/gestion-humana/personal', icon: ContactIcon },
       { name: 'gh-contratos', label: 'Contratos', path: '/gestion-humana/contratos', icon: FileTextIcon },
       { name: 'gh-plantillas-contrato', label: 'Plantillas de Contrato', path: '/gestion-humana/plantillas-contrato', icon: FilesIcon },
       { name: 'gh-onboarding', label: 'Onboarding y Offboarding', path: '/gestion-humana/onboarding', icon: UserPlusIcon },
-      { name: 'gh-nominas', label: 'Nóminas', path: '/gestion-humana/nominas', icon: WalletIcon },
-      { name: 'gh-declaraciones', label: 'Declaración mensual', path: '/gestion-humana/nominas/declaraciones', icon: ClipboardListIcon },
       { name: 'gh-asistencia', label: 'Asistencia', path: '/gestion-humana/asistencia', icon: CalendarCheckIcon },
-      { name: 'gh-kpis', label: 'KPIs y desempeño', path: '/gestion-humana/kpis', icon: ChartLineIcon },
-      { name: 'gh-manuales-mof', label: 'Manuales MOF', path: '/gestion-humana/manuales-mof', icon: BookOpenIcon },
+      { name: 'gh-nominas', label: 'Nóminas', path: '/gestion-humana/nominas', icon: WalletIcon },
       { name: 'gh-vacaciones', label: 'Vacaciones', path: '/gestion-humana/vacaciones', icon: PalmtreeIcon },
-      { name: 'gh-constancias-certificados', label: 'Constancias y Certificados', path: '/gestion-humana/constancias-certificados', icon: BadgeCheckIcon },
-      { name: 'gh-firmas-digitales', label: 'Firmas Digitales', path: '/gestion-humana/firmas-digitales', icon: PenLineIcon },
+      { name: 'gh-kpis', label: 'KPIs y desempeño', path: '/gestion-humana/kpis', icon: ChartLineIcon },
+    ],
+    subgroups: [
+      {
+        id: 'rrhh-personal',
+        label: 'Personal',
+        items: [
+          { name: 'gh-personal', label: 'Personal', path: '/gestion-humana/personal', icon: ContactIcon },
+          { name: 'gh-onboarding', label: 'Onboarding y Offboarding', path: '/gestion-humana/onboarding', icon: UserPlusIcon },
+          { name: 'gh-vacaciones', label: 'Vacaciones', path: '/gestion-humana/vacaciones', icon: PalmtreeIcon },
+          { name: 'gh-kpis', label: 'KPIs y desempeño', path: '/gestion-humana/kpis', icon: ChartLineIcon },
+        ],
+      },
+      {
+        id: 'rrhh-contratos',
+        label: 'Contratos',
+        items: [
+          { name: 'gh-contratos', label: 'Contratos', path: '/gestion-humana/contratos', icon: FileTextIcon },
+          { name: 'gh-plantillas-contrato', label: 'Plantillas de Contrato', path: '/gestion-humana/plantillas-contrato', icon: FilesIcon },
+        ],
+      },
+      {
+        id: 'rrhh-planilla',
+        label: 'Planilla',
+        items: [
+          { name: 'gh-asistencia', label: 'Asistencia', path: '/gestion-humana/asistencia', icon: CalendarCheckIcon },
+          { name: 'gh-nominas', label: 'Nóminas', path: '/gestion-humana/nominas', icon: WalletIcon },
+        ],
+      },
     ],
   },
   {
     kind: 'group',
-    id: 'proyectos',
-    label: 'Proyectos',
+    id: 'obras',
+    label: 'Proyectos y Obras',
     icon: FolderKanbanIcon,
     children: [
       { name: 'proyectos', label: 'Obras', path: '/proyectos', icon: Building2Icon },
@@ -79,7 +114,7 @@ export const navItems: NavItem[] = [
   {
     kind: 'group',
     id: 'soma',
-    label: 'SOMA',
+    label: 'Seguridad y Salud (SOMA)',
     icon: ShieldIcon,
     roles: ['SUPERADMIN', 'ADMIN', 'INGENIERO_SOMA'],
     children: [
@@ -91,11 +126,24 @@ export const navItems: NavItem[] = [
   },
   {
     kind: 'group',
-    id: 'documentacion',
-    label: 'Documentación',
+    id: 'contabilidad',
+    label: 'Contabilidad y Finanzas',
+    icon: CalculatorIcon,
+    roles: ['SUPERADMIN', 'ADMIN'],
+    children: [
+      { name: 'gh-declaraciones', label: 'Declaración mensual', path: '/gestion-humana/nominas/declaraciones', icon: ClipboardListIcon },
+    ],
+  },
+  {
+    kind: 'group',
+    id: 'administracion',
+    label: 'Administración',
     icon: LifeBuoyIcon,
     roles: ['SUPERADMIN', 'ADMIN'],
     children: [
+      { name: 'gh-manuales-mof', label: 'Manuales MOF', path: '/gestion-humana/manuales-mof', icon: BookOpenIcon },
+      { name: 'gh-constancias-certificados', label: 'Constancias y Certificados', path: '/gestion-humana/constancias-certificados', icon: BadgeCheckIcon },
+      { name: 'gh-firmas-digitales', label: 'Firmas Digitales', path: '/gestion-humana/firmas-digitales', icon: PenLineIcon },
       { name: 'documentacion', label: 'Manual de uso', path: '/documentacion', icon: BookOpenTextIcon },
     ],
   },
@@ -185,8 +233,13 @@ export function getGroupIdForRouteName(name: string | symbol | null | undefined)
     return null
   }
 
-  if (name === 'gh-nomina-detalle' || name === 'gh-declaracion-detalle' || name === 'gh-kpis-detalle') {
-    return 'gestion-humana'
+  if (
+    name === 'gh-nomina-detalle'
+    || name === 'gh-declaracion-detalle'
+    || name === 'gh-kpis-detalle'
+    || name === 'gh-persona-ficha'
+  ) {
+    return 'rrhh'
   }
 
   if (
@@ -216,7 +269,7 @@ export function getGroupIdForRouteName(name: string | symbol | null | undefined)
     || name === 'obra-bitacora'
     || name === 'obra-soma'
   ) {
-    return 'proyectos'
+    return 'obras'
   }
 
   return navItems.find((item) => item.children.some((child) => child.name === name))?.id ?? null

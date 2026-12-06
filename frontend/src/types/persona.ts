@@ -547,3 +547,76 @@ function toPersistedFotoUrl(value: string | null): string | null {
   }
   return emptyToNull(value)
 }
+
+// ---------------------------------------------------------------------------
+// Vista 360 del trabajador
+// ---------------------------------------------------------------------------
+
+export type Ficha360Contrato = {
+  id: number
+  titulo: string | null
+  regimen: string | null
+  tipoContrato: string | null
+  fechaInicio: string | null
+  fechaFin: string | null
+  sueldo: number | null
+  activo: boolean
+  obra: string | null
+  categoriaObrera: string | null
+}
+
+export type Ficha360AsistenciaMes = {
+  anio: number
+  mes: number
+  diasComputables: number
+  faltas: number
+  tardanzas: number
+  diasDescansoMedico: number
+}
+
+export type Ficha360Boleta = {
+  id: number
+  anio: number
+  mes: number
+  totalHaberes: number
+  totalDescuentos: number
+  neto: number
+  afp: string | null
+}
+
+export type Ficha360Vacacion = {
+  id: number
+  tipo: string | null
+  estado: string | null
+  periodoInicio: string | null
+  periodoFin: string | null
+  diasSolicitados: number
+  fechaInicio: string | null
+  fechaFin: string | null
+}
+
+export type Ficha360Vacaciones = {
+  diasSolicitados: number
+  diasAprobados: number
+  solicitudes: Ficha360Vacacion[]
+}
+
+export type Ficha360Documentos = {
+  fechaVigenciaEmo: string | null
+  aptitudMedica: string | null
+  emoVencido: boolean
+  documentosConformes: number
+  documentosTotal: number
+  cuentasBancarias: number
+  experienciasLaborales: number
+}
+
+export type PersonaFicha360 = {
+  persona: PersonaDTO
+  tipoComisionAfp: string | null
+  contratos: Ficha360Contrato[]
+  asistenciaMes: Ficha360AsistenciaMes
+  boletas: Ficha360Boleta[]
+  vacaciones: Ficha360Vacaciones
+  documentos: Ficha360Documentos
+}
