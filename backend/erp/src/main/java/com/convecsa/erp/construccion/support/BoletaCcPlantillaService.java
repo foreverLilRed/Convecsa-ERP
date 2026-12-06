@@ -1,6 +1,7 @@
 package com.convecsa.erp.construccion.support;
 
 import com.convecsa.erp.construccion.domain.CategoriaObrera;
+import com.convecsa.erp.construccion.domain.CodigoConceptoCc;
 import com.convecsa.erp.construccion.domain.CodigoTareoCc;
 import com.convecsa.erp.construccion.entity.BoletaCc;
 import com.convecsa.erp.construccion.entity.BoletaCcConcepto;
@@ -28,7 +29,47 @@ import org.springframework.stereotype.Service;
 @Service
 public class BoletaCcPlantillaService {
 
-    private static final String PLANTILLA = "templates/nominas/boleta-dual-a4.html";
+    private static final String PLANTILLA = "templates/nominas/boleta-rcc-a4.html";
+
+    /**
+     * Filas fijas de la boleta RCC, en el orden del formato del cliente.
+     * Cada concepto agrupa uno o más códigos calculados; si ninguno tiene monto se imprime 0.00.
+     */
+    private static final List<ConceptoFijo> INGRESOS_FIJOS = List.of(
+            ConceptoFijo.de("Remuneración básica", CodigoConceptoCc.JORNAL_BASICO),
+            ConceptoFijo.de("Asignación escolar", CodigoConceptoCc.ESCOLARIDAD),
+            ConceptoFijo.de("Dominical/Feriado", CodigoConceptoCc.DOMINICAL, CodigoConceptoCc.REM_FERIADO),
+            ConceptoFijo.de("Descanso médico"),
+            ConceptoFijo.de("BUC", CodigoConceptoCc.BUC),
+            ConceptoFijo.de("Movilidad", CodigoConceptoCc.MOVILIDAD),
+            ConceptoFijo.de("H. Extra 60%", CodigoConceptoCc.HE_60),
+            ConceptoFijo.de("H. Extra 100%", CodigoConceptoCc.HE_100),
+            ConceptoFijo.de("Gratificación", CodigoConceptoCc.GRATIFICACION),
+            ConceptoFijo.de("Vacaciones", CodigoConceptoCc.VACACIONES_10),
+            ConceptoFijo.de("Indemnización CTS", CodigoConceptoCc.CTS_15),
+            ConceptoFijo.de("Bonif. Ley 29351", CodigoConceptoCc.BONIF_LEY_29351),
+            ConceptoFijo.de("Indemnización horas extras", CodigoConceptoCc.INDEMNIZACION_HE),
+            ConceptoFijo.de("Bono productividad"),
+            ConceptoFijo.de("Bonif. altura", CodigoConceptoCc.ALTURA),
+            ConceptoFijo.de("BAE", CodigoConceptoCc.BAE));
+
+    private static final List<ConceptoFijo> DESCUENTOS_FIJOS = List.of(
+            ConceptoFijo.de("AFP aporte obligatorio", CodigoConceptoCc.APORTE_AFP),
+            ConceptoFijo.de("AFP prima seguro", CodigoConceptoCc.PRIMA_AFP),
+            ConceptoFijo.de("AFP comisión mixta/flujo", CodigoConceptoCc.COMISION_AFP),
+            ConceptoFijo.de("AFP aporte complementario"),
+            ConceptoFijo.de("ONP", CodigoConceptoCc.ONP),
+            ConceptoFijo.de("CONAFOVICER", CodigoConceptoCc.CONAFOVICER),
+            ConceptoFijo.de("Renta de 5ta categoría", CodigoConceptoCc.RENTA_5TA),
+            ConceptoFijo.de("Cuota sindical", CodigoConceptoCc.CUOTA_SINDICAL),
+            ConceptoFijo.de("Adelanto de sueldo"));
+
+    private static final List<ConceptoFijo> APORTES_FIJOS = List.of(
+            ConceptoFijo.de("EsSalud 9%", CodigoConceptoCc.ESSALUD),
+            ConceptoFijo.de("SCTR salud", CodigoConceptoCc.SCTR_SALUD),
+            ConceptoFijo.de("SCTR pensión", CodigoConceptoCc.SCTR_PENSION),
+            ConceptoFijo.de("Seguro vida ley"),
+            ConceptoFijo.de("EsSalud + vida"));
 
     public String render(
             BoletaCc boleta,
@@ -75,11 +116,17 @@ public class BoletaCcPlantillaService {
         valores.put("firma_representante_html", BoletaDualFilas.imagen(
                 configuracion == null ? null : configuracion.getFirmaDataUrl(), "signature-image"));
         valores.put("periodo_titulo", BoletaDualFilas.escape(periodoTitulo(periodo)));
-        valores.put("filas_conceptos", BoletaDualFilas.zippear(
-                celdas(boleta, CategoriaConcepto.HABER),
-                celdas(boleta, CategoriaConcepto.DESCUENTO),
-                celdas(boleta, CategoriaConcepto.APORTE_EMPLEADOR)));
-        valores.put("ficha_col1", fichaCol1(persona, nombreCompleto));
+        valores.put("periodo_mes", BoletaDualFilas.escape(periodoMes(periodo)));
+        valores.put("logo_marca_texto", configuracion == null
+                || configuracion.getLogoDataUrl() == null
+                || configuracion.getLogoDataUrl().isBlank()
+                ? "CONVECSA"
+                : "");
+        valores.put("obra", BoletaDualFilas.text(contratoCc == null || contratoCc.getProyecto() == null
+                ? ""
+                : contratoCc.getProyecto().getNombre()));
+        valores.put("filas_conceptos", filasFijas(boleta));
+        valores.put("ficha_col1", fichaCol1(persona, nombreCompleto, contratoCc));
         valores.put("ficha_col2", fichaCol2(contrato, contratoCc));
         valores.put("ficha_col3", fichaCol3(tarifaDia, tareo));
         valores.put("ficha_col4", fichaCol4(tareo));
@@ -91,12 +138,16 @@ public class BoletaCcPlantillaService {
         return valores;
     }
 
-    private static String fichaCol1(Persona persona, String nombreCompleto) {
+    private static String fichaCol1(Persona persona, String nombreCompleto, ContratoCc contratoCc) {
+        String obra = contratoCc == null || contratoCc.getProyecto() == null
+                ? ""
+                : contratoCc.getProyecto().getNombre();
         return BoletaDualFilas.columna(
                 BoletaDualFilas.dato("Apellidos y Nombres:", nombreCompleto),
                 BoletaDualFilas.dato("Documento:", persona == null ? "" : persona.getNumeroDocumento()),
                 BoletaDualFilas.dato("Reg. Pens:", persona == null ? "" : persona.getPension()),
-                BoletaDualFilas.dato("CUSSP:", persona == null ? "" : persona.getCuspp()));
+                BoletaDualFilas.dato("CUSSP:", persona == null ? "" : persona.getCuspp()),
+                BoletaDualFilas.dato("Obra:", obra));
     }
 
     private static String fichaCol2(Contrato contrato, ContratoCc contratoCc) {
@@ -128,12 +179,10 @@ public class BoletaCcPlantillaService {
 
     private static String fichaCol4(ResumenTareo tareo) {
         return BoletaDualFilas.columna(
-                BoletaDualFilas.dato("H. Extra 60%:", BoletaDualFilas.tieneMonto(tareo.he60)
-                        ? BoletaDualFilas.horas(tareo.he60)
-                        : ""),
-                BoletaDualFilas.dato("H. Extra 100%:", BoletaDualFilas.tieneMonto(tareo.he100)
-                        ? BoletaDualFilas.horas(tareo.he100)
-                        : ""));
+                BoletaDualFilas.dato("Fec. Inicio Vac:", "-"),
+                BoletaDualFilas.dato("Fec. Retorno Vac:", "-"),
+                BoletaDualFilas.dato("H. Extra 60%:", BoletaDualFilas.horas(tareo.he60)),
+                BoletaDualFilas.dato("H. Extra 100%:", BoletaDualFilas.horas(tareo.he100)));
     }
 
     private static String fechaCese(Contrato contrato) {
@@ -177,6 +226,61 @@ public class BoletaCcPlantillaService {
         return celdas;
     }
 
+    /**
+     * Filas de conceptos de la boleta RCC: el set fijo del formato del cliente,
+     * con 0.00 cuando no hay monto, más las filas extra para conceptos que no
+     * están en el set (reintegros, descuentos manuales, fondo de capacitación).
+     */
+    static String filasFijas(BoletaCc boleta) {
+        return BoletaDualFilas.filasFijas(
+                columnaFija(boleta, CategoriaConcepto.HABER, INGRESOS_FIJOS),
+                columnaFija(boleta, CategoriaConcepto.DESCUENTO, DESCUENTOS_FIJOS),
+                columnaFija(boleta, CategoriaConcepto.APORTE_EMPLEADOR, APORTES_FIJOS));
+    }
+
+    private static List<Celda> columnaFija(
+            BoletaCc boleta, CategoriaConcepto categoria, List<ConceptoFijo> fijos) {
+        Map<CodigoConceptoCc, BigDecimal> montos = new LinkedHashMap<>();
+        for (BoletaCcConcepto concepto : boleta.getConceptos()) {
+            if (concepto.getCategoria() != categoria || concepto.getCodigo() == null) {
+                continue;
+            }
+            montos.merge(concepto.getCodigo(), BoletaDualFilas.monto(concepto.getMonto()), BigDecimal::add);
+        }
+        List<Celda> celdas = new ArrayList<>();
+        for (ConceptoFijo fijo : fijos) {
+            BigDecimal monto = BigDecimal.ZERO;
+            for (CodigoConceptoCc codigo : fijo.codigos()) {
+                monto = monto.add(montos.getOrDefault(codigo, BigDecimal.ZERO));
+            }
+            boolean consumido = fijo.codigos().stream().anyMatch(montos::containsKey);
+            celdas.add(BoletaDualFilas.celda(fijo.label(), monto));
+            if (consumido) {
+                for (CodigoConceptoCc codigo : fijo.codigos()) {
+                    montos.remove(codigo);
+                }
+            }
+        }
+        for (BoletaCcConcepto concepto : boleta.getConceptos()) {
+            if (concepto.getCategoria() != categoria || concepto.getCodigo() == null) {
+                continue;
+            }
+            if (!montos.containsKey(concepto.getCodigo())) {
+                continue;
+            }
+            celdas.add(BoletaDualFilas.celda(concepto.getLabel(), concepto.getMonto()));
+        }
+        return celdas;
+    }
+
+    private static String periodoMes(PeriodoCc periodo) {
+        if (periodo == null || periodo.getFechaHasta() == null) {
+            return "";
+        }
+        return BoletaDualFilas.mesLargo(periodo.getFechaHasta().getMonthValue()).toUpperCase(Locale.ROOT)
+                + " " + periodo.getFechaHasta().getYear();
+    }
+
     private static ResumenTareo resumir(List<TareoCcDia> dias) {
         ResumenTareo resumen = new ResumenTareo();
         if (dias == null || dias.isEmpty()) {
@@ -218,5 +322,16 @@ public class BoletaCcPlantillaService {
         private BigDecimal horasOrd = BigDecimal.ZERO;
         private BigDecimal he60 = BigDecimal.ZERO;
         private BigDecimal he100 = BigDecimal.ZERO;
+    }
+
+    /**
+     * Fila fija de la boleta. Si la lista de códigos está vacía, la fila existe
+     * solo como etiqueta y siempre se imprime en 0.00.
+     */
+    private record ConceptoFijo(String label, List<CodigoConceptoCc> codigos) {
+
+        static ConceptoFijo de(String label, CodigoConceptoCc... codigos) {
+            return new ConceptoFijo(label, List.of(codigos));
+        }
     }
 }

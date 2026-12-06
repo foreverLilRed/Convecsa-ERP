@@ -115,6 +115,10 @@ public final class BoletaDualFilas {
         return "<img class=\"" + cssClass + "\" src=\"" + dataUrl.replace("\r", "").replace("\n", "") + "\"/>";
     }
 
+    public static BigDecimal monto(BigDecimal valor) {
+        return valor == null ? BigDecimal.ZERO : valor;
+    }
+
     public static String aplicar(String html, Map<String, String> valores) {
         String resultado = html == null ? "" : html;
         for (Map.Entry<String, String> entry : valores.entrySet()) {
@@ -127,7 +131,7 @@ public final class BoletaDualFilas {
         return valor != null && valor.compareTo(BigDecimal.ZERO) > 0;
     }
 
-    private static String fila(Celda ingreso, Celda descuento, Celda aporte) {
+    public static String fila(Celda ingreso, Celda descuento, Celda aporte) {
         return "<tr>"
                 + tdConcepto(ingreso)
                 + tdMonto(ingreso)
@@ -136,6 +140,55 @@ public final class BoletaDualFilas {
                 + tdConcepto(aporte)
                 + tdMonto(aporte)
                 + "</tr>";
+    }
+
+    /**
+     * Arma las filas de la boleta RCC partiendo de un set fijo de columnas.
+     * Las filas vacías de una columna se rellenan con celdas en blanco para que las
+     * tres columnas avancen al mismo ritmo y los importes en cero siempre se impriman.
+     */
+    public static String filasFijas(List<Celda> ingresos, List<Celda> descuentos, List<Celda> aportes) {
+        int n = Math.max(tamano(ingresos), Math.max(tamano(descuentos), tamano(aportes)));
+        if (n == 0) {
+            return fila(Celda.vacia(), Celda.vacia(), Celda.vacia());
+        }
+        StringBuilder filas = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            Celda ingreso = en(ingresos, i);
+            Celda descuento = en(descuentos, i);
+            Celda aporte = en(aportes, i);
+            filas.append("<tr>")
+                    .append(tdConceptoFijo(ingreso))
+                    .append(tdMontoFijo(ingreso))
+                    .append(tdConceptoFijo(descuento))
+                    .append(tdMontoFijo(descuento))
+                    .append(tdConceptoFijo(aporte))
+                    .append(tdMontoFijoUltimo(aporte))
+                    .append("</tr>");
+        }
+        return filas.toString();
+    }
+
+    private static String tdConceptoFijo(Celda celda) {
+        return "<td class=\"concepto\">" + escape(celda == null ? "" : text(celda.concepto())) + "</td>";
+    }
+
+    private static String tdMontoFijo(Celda celda) {
+        return "<td class=\"monto\">" + escape(celda == null ? "" : text(celda.monto())) + "</td>";
+    }
+
+    private static String tdMontoFijoUltimo(Celda celda) {
+        return "<td class=\"monto sin-borde\">" + escape(celda == null ? "" : text(celda.monto())) + "</td>";
+    }
+
+    /** Celda de concepto con monto; el monto en cero se imprime como 0.00. */
+    public static Celda celda(String concepto, BigDecimal monto) {
+        return new Celda(text(concepto), dinero(monto));
+    }
+
+    /** Celda en blanco para rellenar una columna que no usa esa fila. */
+    public static Celda vacia() {
+        return Celda.vacia();
     }
 
     private static String tdConcepto(Celda celda) {

@@ -46,7 +46,7 @@ import com.convecsa.erp.nomina.repository.NominaDocumentoConfiguracionRepository
 import com.convecsa.erp.nomina.repository.PeriodoNominaRepository;
 import com.convecsa.erp.nomina.repository.PlantillaBoletaRepository;
 import com.convecsa.erp.nomina.service.InterfazNominaService;
-import com.convecsa.erp.nomina.support.BoletaPlantillaService;
+import com.convecsa.erp.nomina.support.BoletaAdminPlantillaService;
 import com.convecsa.erp.nomina.support.AsientoContableService;
 import com.convecsa.erp.nomina.support.BoletaCorreoService;
 import com.convecsa.erp.nomina.support.BoletaPdfService;
@@ -76,7 +76,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class NominaServiceImpl implements InterfazNominaService {
 
-    private static final String PLANTILLA_BOLETA = "BOLETA-01";
     private static final String AFP_DEFAULT = "ONP";
 
     private final AfpRepository afpRepository;
@@ -84,10 +83,9 @@ public class NominaServiceImpl implements InterfazNominaService {
     private final AsistenciaConceptoVariableRepository conceptoVariableRepository;
     private final PeriodoNominaRepository periodoNominaRepository;
     private final BoletaPagoRepository boletaPagoRepository;
-    private final PlantillaBoletaRepository plantillaBoletaRepository;
     private final ContratoRepository contratoRepository;
     private final CalculoNominaService calculoNominaService;
-    private final BoletaPlantillaService boletaPlantillaService;
+    private final BoletaAdminPlantillaService boletaAdminPlantillaService;
     private final BoletaPdfService boletaPdfService;
     private final BoletaCorreoService boletaCorreoService;
     private final AsientoContableService asientoContableService;
@@ -315,9 +313,7 @@ public class NominaServiceImpl implements InterfazNominaService {
     @Transactional(readOnly = true)
     public BoletaDocumentoHtml documentoBoleta(Long id, boolean descarga, boolean imprimir) {
         BoletaPago boleta = cargarBoleta(id);
-        PlantillaBoleta plantilla = plantillaBoletaRepository.findByCodigoAndActivoTrue(PLANTILLA_BOLETA)
-                .orElseThrow(() -> new IllegalArgumentException("No se encontró la plantilla de boleta"));
-        String html = boletaPlantillaService.render(boleta, plantilla, cargarConfiguracionDocumento());
+        String html = boletaAdminPlantillaService.render(boleta, cargarConfiguracionDocumento());
         if (imprimir) {
             html = OnboardingHtmlPacket.conImpresionAutomatica(html);
         } else {
@@ -329,10 +325,7 @@ public class NominaServiceImpl implements InterfazNominaService {
     @Override
     @Transactional(readOnly = true)
     public byte[] pdfBoleta(Long id) {
-        return crearPdf(
-                cargarBoleta(id),
-                cargarPlantillaBoleta(),
-                cargarConfiguracionDocumento());
+        return crearPdf(cargarBoleta(id), cargarConfiguracionDocumento());
     }
 
     @Override
@@ -340,10 +333,9 @@ public class NominaServiceImpl implements InterfazNominaService {
     public byte[] pdfBoletas(Long periodoId, BoletaLoteRequest request) {
         PeriodoNomina periodo = cargarPeriodo(periodoId);
         List<BoletaPago> boletas = cargarBoletasParaEmision(periodo, request);
-        PlantillaBoleta plantilla = cargarPlantillaBoleta();
         NominaDocumentoConfiguracion configuracion = cargarConfiguracionDocumento();
         return boletaPdfService.combinar(boletas.stream()
-                .map(boleta -> crearPdf(boleta, plantilla, configuracion))
+                .map(boleta -> crearPdf(boleta, configuracion))
                 .toList());
     }
 
@@ -353,7 +345,6 @@ public class NominaServiceImpl implements InterfazNominaService {
         PeriodoNomina periodo = cargarPeriodo(periodoId);
         List<BoletaPago> boletas = cargarBoletasParaEmision(periodo, request);
         NominaDocumentoConfiguracion configuracion = cargarConfiguracionDocumento();
-        PlantillaBoleta plantilla = cargarPlantillaBoleta();
         List<String> detalles = new ArrayList<>();
         int enviados = 0;
         int errores = 0;
@@ -368,7 +359,7 @@ public class NominaServiceImpl implements InterfazNominaService {
                 if (destinatario == null) {
                     throw new IllegalArgumentException("La persona no tiene correo registrado");
                 }
-                byte[] pdf = crearPdf(boleta, plantilla, configuracion);
+                byte[] pdf = crearPdf(boleta, configuracion);
                 boletaCorreoService.enviar(
                         destinatario,
                         nombre,
@@ -433,17 +424,9 @@ public class NominaServiceImpl implements InterfazNominaService {
         return toConfiguracionDto(documentoConfiguracionRepository.save(configuracion));
     }
 
-    private byte[] crearPdf(
-            BoletaPago boleta,
-            PlantillaBoleta plantilla,
-            NominaDocumentoConfiguracion configuracion) {
-        String html = boletaPlantillaService.render(boleta, plantilla, configuracion);
+    private byte[] crearPdf(BoletaPago boleta, NominaDocumentoConfiguracion configuracion) {
+        String html = boletaAdminPlantillaService.render(boleta, configuracion);
         return boletaPdfService.convertir(html);
-    }
-
-    private PlantillaBoleta cargarPlantillaBoleta() {
-        return plantillaBoletaRepository.findByCodigoAndActivoTrue(PLANTILLA_BOLETA)
-                .orElseThrow(() -> new IllegalArgumentException("No se encontró la plantilla de boleta"));
     }
 
     private List<BoletaPago> cargarBoletasParaEmision(PeriodoNomina periodo, BoletaLoteRequest request) {

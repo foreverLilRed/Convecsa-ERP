@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.convecsa.erp.construccion.domain.CategoriaObrera;
+import com.convecsa.erp.construccion.domain.CodigoConceptoCc;
 import com.convecsa.erp.construccion.domain.CodigoTareoCc;
 import com.convecsa.erp.construccion.entity.BoletaCc;
 import com.convecsa.erp.construccion.entity.BoletaCcConcepto;
@@ -25,7 +26,7 @@ class BoletaCcPlantillaServiceTest {
     @Test
     void incluyeLayoutDualYHe60SiHayTareo() {
         BoletaCc boleta = boletaBase();
-        agregar(boleta, CategoriaConcepto.HABER, "Jornal básico", "89.30");
+        agregar(boleta, CategoriaConcepto.HABER, CodigoConceptoCc.JORNAL_BASICO, "Jornal básico", "89.30");
 
         TareoCcDia dia = new TareoCcDia();
         dia.setFecha(LocalDate.of(2026, 4, 6));
@@ -49,8 +50,7 @@ class BoletaCcPlantillaServiceTest {
         assertTrue(html.contains("H. Extra 60%:"));
         assertTrue(html.contains(">2<") || html.contains(">2</td>"));
         assertTrue(html.contains("Operario"));
-        assertTrue(html.contains("Jornal básico"));
-        assertFalse(html.contains("H. Extra 100%:"));
+        assertTrue(html.contains("Remuneración básica"));
         assertFalse(html.contains("<th>Fecha</th>"));
         assertFalse(html.contains(">LAB<"));
         assertFalse(html.contains("{{filas_conceptos}}"));
@@ -58,7 +58,7 @@ class BoletaCcPlantillaServiceTest {
     }
 
     @Test
-    void noPintaHeNiGrillaSiNoHayTareo() {
+    void imprimeLosConceptosFijosEnCeroSinTareo() {
         BoletaCc boleta = boletaBase();
         String html = new BoletaCcPlantillaService().render(
                 boleta,
@@ -68,12 +68,43 @@ class BoletaCcPlantillaServiceTest {
                 new BigDecimal("11.16"));
 
         assertTrue(html.contains("Copia Empleador"));
-        assertFalse(html.contains("H. Extra 60%:"));
-        assertFalse(html.contains("H. Extra 100%:"));
-        assertFalse(html.contains("Días D Medico:"));
-        assertFalse(html.contains("Hor. Ord.:"));
-        assertFalse(html.contains("Días computable:"));
-        assertFalse(html.contains("<th>Fecha</th>"));
+        assertTrue(html.contains("Remuneración básica"));
+        assertTrue(html.contains("Asignación escolar"));
+        assertTrue(html.contains("Indemnización CTS"));
+        assertTrue(html.contains("Bono productividad"));
+        assertTrue(html.contains("AFP aporte obligatorio"));
+        assertTrue(html.contains("EsSalud 9%"));
+        assertTrue(html.contains("Seguro vida ley"));
+        assertTrue(html.contains("0.00"));
+        assertTrue(html.contains("Fec. Inicio Vac:"));
+        assertTrue(html.contains("Obra:"));
+    }
+
+    @Test
+    void conservaReintegrosYDescuentosManuales() {
+        BoletaCc boleta = boletaBase();
+        agregar(boleta, CategoriaConcepto.HABER, CodigoConceptoCc.REINTEGRO, "Reintegro jornada", "25.00");
+        agregar(boleta, CategoriaConcepto.DESCUENTO, CodigoConceptoCc.DESCUENTO_MANUAL, "Adelanto quincena", "50.00");
+
+        String html = new BoletaCcPlantillaService().render(
+                boleta, null, List.of(), BigDecimal.ZERO, BigDecimal.ZERO);
+
+        assertTrue(html.contains("Reintegro jornada"));
+        assertTrue(html.contains("25.00"));
+        assertTrue(html.contains("Adelanto quincena"));
+        assertTrue(html.contains("50.00"));
+    }
+
+    @Test
+    void sumaConceptosDelMismoGrupoEnUnaFilaFija() {
+        BoletaCc boleta = boletaBase();
+        agregar(boleta, CategoriaConcepto.HABER, CodigoConceptoCc.JORNAL_BASICO, "Jornal básico", "100.00");
+        agregar(boleta, CategoriaConcepto.HABER, CodigoConceptoCc.JORNAL_BASICO, "Jornal básico", "50.00");
+
+        String html = new BoletaCcPlantillaService().render(
+                boleta, null, List.of(), BigDecimal.ZERO, BigDecimal.ZERO);
+
+        assertTrue(html.contains("150.00"));
     }
 
     private static BoletaCc boletaBase() {
@@ -94,6 +125,7 @@ class BoletaCcPlantillaServiceTest {
         contrato.setActivo(true);
         ContratoCc contratoCc = new ContratoCc();
         contratoCc.setCategoria(CategoriaObrera.OPERARIO);
+        contratoCc.setProyecto(proyecto);
         contrato.setConstruccionCivil(contratoCc);
         BoletaCc boleta = new BoletaCc();
         boleta.setPeriodo(periodo);
@@ -105,9 +137,15 @@ class BoletaCcPlantillaServiceTest {
         return boleta;
     }
 
-    private static void agregar(BoletaCc boleta, CategoriaConcepto categoria, String label, String monto) {
+    private static void agregar(
+            BoletaCc boleta,
+            CategoriaConcepto categoria,
+            CodigoConceptoCc codigo,
+            String label,
+            String monto) {
         BoletaCcConcepto concepto = new BoletaCcConcepto();
         concepto.setCategoria(categoria);
+        concepto.setCodigo(codigo);
         concepto.setLabel(label);
         concepto.setMonto(new BigDecimal(monto));
         concepto.setOrden(boleta.getConceptos().size());
