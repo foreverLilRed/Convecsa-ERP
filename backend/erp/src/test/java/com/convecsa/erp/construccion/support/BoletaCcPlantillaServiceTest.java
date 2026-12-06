@@ -18,6 +18,7 @@ import com.convecsa.erp.nomina.domain.OrigenConcepto;
 import com.convecsa.erp.persona.entity.Persona;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -105,6 +106,39 @@ class BoletaCcPlantillaServiceTest {
                 boleta, null, List.of(), BigDecimal.ZERO, BigDecimal.ZERO);
 
         assertTrue(html.contains("150.00"));
+    }
+
+    @Test
+    void diasComputableDeLaBoletaCoincideConLaLiquidacionEnPeriodoMensual() {
+        BoletaCc boleta = boletaBase();
+        List<TareoCcDia> dias = new ArrayList<>();
+        LocalDate cursor = LocalDate.of(2026, 4, 1);
+        LocalDate fin = LocalDate.of(2026, 4, 30);
+        while (!cursor.isAfter(fin)) {
+            TareoCcDia dia = new TareoCcDia();
+            dia.setFecha(cursor);
+            if (cursor.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) {
+                dia.setCodigo(CodigoTareoCc.LAB);
+                dia.setHorasOrd(new BigDecimal("8"));
+            } else if (cursor.equals(LocalDate.of(2026, 4, 6))) {
+                dia.setCodigo(CodigoTareoCc.F);
+                dia.setHorasOrd(BigDecimal.ZERO);
+            } else {
+                dia.setCodigo(CodigoTareoCc.LAB);
+                dia.setHorasOrd(new BigDecimal("8.5"));
+            }
+            dias.add(dia);
+            cursor = cursor.plusDays(1);
+        }
+
+        String html = new BoletaCcPlantillaService().render(
+                boleta, null, dias, new BigDecimal("89.30"), new BigDecimal("11.16"));
+
+        // Abril 2026: 26 dias habiles, menos la falta => 25 computables.
+        // El domingo trabajado suma horas de dominical, no dias computables ni horas ordinarias.
+        assertTrue(html.contains("Días computable:</td><td class=\"val\">25</td>"));
+        assertTrue(html.contains("Hor. Ord.:</td><td class=\"val\">212.5</td>"));
+        assertTrue(html.contains("Días D Medico:") == false);
     }
 
     private static BoletaCc boletaBase() {

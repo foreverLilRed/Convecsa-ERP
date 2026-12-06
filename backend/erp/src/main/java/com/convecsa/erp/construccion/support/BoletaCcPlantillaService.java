@@ -288,22 +288,20 @@ public class BoletaCcPlantillaService {
         }
         resumen.conTareo = true;
         for (TareoCcDia dia : dias) {
-            if (dia.getHorasOrd() != null) {
-                resumen.horasOrd = resumen.horasOrd.add(dia.getHorasOrd());
-            }
             if (dia.getHe60() != null) {
                 resumen.he60 = resumen.he60.add(dia.getHe60());
             }
             if (dia.getHe100() != null) {
                 resumen.he100 = resumen.he100.add(dia.getHe100());
             }
-            if (dia.getCodigo() == CodigoTareoCc.LAB) {
-                resumen.diasLaborados++;
-            }
             if (dia.getCodigo() == CodigoTareoCc.DM) {
                 resumen.diasMedicos++;
             }
         }
+        // Horas y días computables salen del mismo criterio que usa la liquidación:
+        // LAB con horas, de lunes a sábado. El domingo se reconoce en el dominical.
+        resumen.horasOrd = DiasComputablesCc.horasOrdinarias(dias);
+        resumen.diasLaborados = DiasComputablesCc.diasComputables(dias);
         return resumen;
     }
 

@@ -88,6 +88,7 @@ import com.convecsa.erp.construccion.support.CcLiquidacionResult;
 import com.convecsa.erp.construccion.support.CcParametros;
 import com.convecsa.erp.construccion.support.HorasExtrasCc;
 import com.convecsa.erp.construccion.support.ObraVigenteResolver;
+import com.convecsa.erp.construccion.support.DiasComputablesCc;
 import com.convecsa.erp.construccion.support.DominicalCc;
 import com.convecsa.erp.construccion.support.RentaQuintaProyeccionService;
 import com.convecsa.erp.construccion.support.AuditoriaObraRegistrar;
@@ -119,7 +120,6 @@ import com.convecsa.erp.persona.repository.PersonaRepository;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.WeekFields;
@@ -1176,7 +1176,6 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
     }
 
     private CcLiquidacionInput agregarTareo(List<TareoCcDia> dias, ContratoCc contratoCc, PeriodoCc periodo) {
-        BigDecimal horasOrd = BigDecimal.ZERO;
         BigDecimal he60 = BigDecimal.ZERO;
         BigDecimal he100 = BigDecimal.ZERO;
         int faltas = 0;
@@ -1194,7 +1193,6 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
         int diasContactoAgua = 0;
         int diasAguasServidas = 0;
         int diasNocturno = 0;
-        int diasLab = 0;
         int diasDm = 0;
         int diasLic = 0;
 
@@ -1205,9 +1203,6 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
             CodigoTareoCc codigo = dia.getCodigo() == null ? CodigoTareoCc.SM : dia.getCodigo();
             BigDecimal horas = nz(dia.getHorasOrd());
             boolean laborable = codigo == CodigoTareoCc.LAB && horas.compareTo(BigDecimal.ZERO) > 0;
-            if (dia.getFecha().getDayOfWeek() != DayOfWeek.SUNDAY && codigo == CodigoTareoCc.LAB) {
-                horasOrd = horasOrd.add(horas);
-            }
             switch (codigo) {
                 case F -> faltas++;
                 case FE -> {
@@ -1227,11 +1222,6 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
                 }
                 case DM -> diasDm++;
                 case LIC -> diasLic++;
-                case LAB -> {
-                    if (laborable) {
-                        diasLab++;
-                    }
-                }
                 case SM -> {
                 }
             }
@@ -1268,6 +1258,8 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
 
         Persona persona = contratoCc.getContrato().getPersona();
         boolean onp = esOnp(persona);
+        int diasComputables = DiasComputablesCc.diasComputables(dias);
+        BigDecimal horasOrdinarias = DiasComputablesCc.horasOrdinarias(dias);
         BigDecimal comision = BigDecimal.ZERO;
         BigDecimal prima = BigDecimal.ZERO;
         BigDecimal aporte = BigDecimal.ZERO;
@@ -1293,11 +1285,11 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
                 .aporteAfp(aporte)
                 .cuotaSindical(cuota)
                 .rentaQuinta(BigDecimal.ZERO)
-                .horasOrdinarias(horasOrd)
+                .horasOrdinarias(horasOrdinarias)
                 .horasDominical(DominicalCc.horasDominical(dias))
                 .he60(he60)
                 .he100(he100)
-                .diasEfectivos(diasLab)
+                .diasEfectivos(diasComputables)
                 .faltas(faltas)
                 .feriados(feriados)
                 .feriadoTrabajado(feriadoTrabajado)
@@ -1313,7 +1305,7 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
                 .diasContactoAgua(diasContactoAgua)
                 .diasAguasServidas(diasAguasServidas)
                 .diasNocturno(diasNocturno)
-                .diasValidacionGrati(diasLab)
+                .diasValidacionGrati(diasComputables)
                 .semestreGrati(SemestreGrati.de(periodo.getFechaHasta()))
                 .diasDescansoMedico(diasDm)
                 .diasLicencia(diasLic)
