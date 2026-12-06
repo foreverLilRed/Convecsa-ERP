@@ -516,6 +516,13 @@ function diaCellClass(fecha: string, hoy: boolean, cesado: boolean): string {
               >
                 CESADO
               </Badge>
+              <Badge
+                v-if="persona.origenObra"
+                class="shrink-0 border-sky-700 bg-sky-700 px-1.5 py-0.5 text-[8px] font-black uppercase text-white"
+                :title="`Destacado de ${persona.origenObra} hasta ${persona.destacamentoHasta ?? 'sin fecha'}`"
+              >
+                DESTACADO
+              </Badge>
             </div>
             <span class="mt-0.5 block font-mono text-[10px] font-bold text-slate-700">
               {{ persona.categoria }}

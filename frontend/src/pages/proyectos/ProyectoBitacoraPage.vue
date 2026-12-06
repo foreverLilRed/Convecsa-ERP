@@ -31,6 +31,7 @@ type TabBitacora = 'diario' | 'auditoria'
 const ACCION_LABEL: Record<string, string> = {
   GUARDAR_TAREO: 'Guardó tareo',
   GUARDAR_HORAS_EXTRAS: 'Registró horas extras',
+  DESTACAR_OBRERO: 'Destacó obrero',
   CREAR_VERSION_PRESUPUESTO: 'Creó versión de presupuesto',
   GUARDAR_PARTIDAS: 'Guardó partidas',
   VIGENTAR_PRESUPUESTO: 'Vigentó presupuesto',

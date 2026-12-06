@@ -49,6 +49,7 @@ import com.convecsa.erp.construccion.entity.TareoCcDia;
 import com.convecsa.erp.construccion.repository.BoletaCcRepository;
 import com.convecsa.erp.construccion.repository.CcParametroAnualRepository;
 import com.convecsa.erp.construccion.repository.ContratoCcRepository;
+import com.convecsa.erp.construccion.repository.DestacamentoCcRepository;
 import com.convecsa.erp.construccion.repository.CuadrillaMiembroRepository;
 import com.convecsa.erp.construccion.repository.CuadrillaObraRepository;
 import com.convecsa.erp.construccion.repository.PartidaPresupuestoRepository;
@@ -102,6 +103,9 @@ class ConstruccionServiceImplTest {
 
     @Mock
     private ContratoCcRepository contratoCcRepository;
+
+    @Mock
+    private DestacamentoCcRepository destacamentoCcRepository;
 
     @Mock
     private PresupuestoVersionRepository presupuestoVersionRepository;
@@ -184,10 +188,12 @@ class ConstruccionServiceImplTest {
         List<PersonalObraDTO> personal = servicio.listarPersonal(3L);
 
         assertEquals(2, personal.size());
-        assertEquals(LocalDate.of(2026, 3, 10), personal.get(0).getFechaIngreso());
-        assertEquals(LocalDate.of(2026, 11, 15), personal.get(0).getFechaCese());
-        assertEquals(LocalDate.of(2026, 1, 5), personal.get(1).getFechaIngreso());
-        assertNull(personal.get(1).getFechaCese());
+        assertEquals("Paredes", personal.get(0).getApellidos());
+        assertEquals(LocalDate.of(2026, 1, 5), personal.get(0).getFechaIngreso());
+        assertNull(personal.get(0).getFechaCese());
+        assertEquals("Rojas", personal.get(1).getApellidos());
+        assertEquals(LocalDate.of(2026, 3, 10), personal.get(1).getFechaIngreso());
+        assertEquals(LocalDate.of(2026, 11, 15), personal.get(1).getFechaCese());
     }
 
     @Test

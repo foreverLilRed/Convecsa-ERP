@@ -66,7 +66,7 @@
     <h3 id="roles" class="mt-8 text-lg font-semibold text-palette-navy">Roles y permisos</h3>
     <p class="mt-3 text-sm leading-relaxed text-slate-600">
       Cada usuario tiene un solo rol. Además, gerencia puede asignar <strong>accesos por obra</strong> en la ficha
-      (sección Accesos). Sin acceso a una obra, esa obra no aparece o no se puede operar.
+      (sección Personal Operativo). Sin acceso a una obra, esa obra no aparece o no se puede operar.
     </p>
     <div class="mt-4 overflow-x-auto">
       <table class="w-full min-w-[32rem] border-collapse text-left text-sm">

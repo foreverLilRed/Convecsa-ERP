@@ -17,8 +17,8 @@
       <li>Pulse una fila para abrir la ficha. El rol Almacén entra directo a la pestaña Almacén.</li>
     </ol>
     <p class="mt-3 text-sm leading-relaxed text-slate-600">
-      Solo aparecen las obras a las que el usuario tiene acceso. Gerencia ve todas y asigna accesos en el Resumen de
-      la ficha.
+      Solo aparecen las obras a las que el usuario tiene acceso. Gerencia ve todas y asigna el personal operativo en
+      el Resumen de la ficha.
     </p>
 
     <h3 id="materiales" class="mt-8 text-lg font-semibold text-palette-navy">Catálogo de materiales</h3>
@@ -41,7 +41,7 @@
       <li>Edite código, nombre, ubicación, centro de costo, cliente, RUC, fechas, estado, retención y valor de obra.</li>
       <li>Complete nivel de riesgo SCTR y tasas de salud y pensión. Guardar.</li>
       <li>Asigne responsables: Residente, Maestro de obra y Supervisor SSOMA.</li>
-      <li>Gerencia: sección <strong>Accesos</strong> para dar o quitar usuarios de esa obra y <strong>Guardar accesos</strong>.</li>
+      <li>Gerencia: sección <strong>Personal Operativo</strong> para dar o quitar usuarios de esa obra; se asigna al elegirlo en el buscador, sin guardar aparte.</li>
       <li>Botón <strong>Obras</strong> para volver al listado.</li>
     </ul>
     <p class="mt-3 text-sm leading-relaxed text-slate-600">

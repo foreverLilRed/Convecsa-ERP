@@ -97,6 +97,14 @@ const TOKENS_FECHAS: TokenLeyenda[] = [
   { label: 'Fecha de firma', token: '{{fecha_firma}}' },
 ]
 
+const TOKENS_DESTACAMENTO: TokenLeyenda[] = [
+  { label: 'Obra de origen', token: '{{obra_origen}}' },
+  { label: 'Obra de destino', token: '{{obra_destino}}' },
+  { label: 'Destacamento desde', token: '{{destacamento_desde}}' },
+  { label: 'Destacamento hasta', token: '{{destacamento_hasta}}' },
+  { label: 'Motivo del destacamento', token: '{{motivo_destacamento}}' },
+]
+
 type Formulario = {
   codigo: string
   nombre: string
@@ -353,6 +361,7 @@ async function onSubmit() {
               <select id="plantilla-editor-uso" v-model="form.uso" :class="inputClass">
                 <option value="CONTRATO">Contrato</option>
                 <option value="ADENDA">Adenda</option>
+                <option value="DESTACAMENTO">Anexo de destacamento</option>
               </select>
             </div>
           </div>
@@ -425,6 +434,29 @@ async function onSubmit() {
               <div class="mt-3 max-h-72 space-y-1.5 overflow-y-auto pr-1">
                 <button
                   v-for="item in TOKENS_FECHAS"
+                  :key="item.token"
+                  type="button"
+                  class="flex w-full items-center justify-between gap-3 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:border-sky-200 hover:bg-white"
+                  :title="`Insertar ${item.token}`"
+                  @click="insertToken(item.token)"
+                >
+                  <span class="text-xs text-slate-600">{{ item.label }}</span>
+                  <code class="max-w-[58%] truncate text-[11px] text-sky-700">{{ item.token }}</code>
+                </button>
+              </div>
+            </details>
+
+            <details class="group rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <summary class="cursor-pointer list-none font-semibold text-palette-navy">
+                Destacamento a otra obra
+                <span class="ml-1 text-xs font-normal text-slate-500">({{ TOKENS_DESTACAMENTO.length }})</span>
+              </summary>
+              <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                Solo se completan al generar un anexo de destacamento; en un contrato quedan vacíos.
+              </p>
+              <div class="mt-3 max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                <button
+                  v-for="item in TOKENS_DESTACAMENTO"
                   :key="item.token"
                   type="button"
                   class="flex w-full items-center justify-between gap-3 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:border-sky-200 hover:bg-white"

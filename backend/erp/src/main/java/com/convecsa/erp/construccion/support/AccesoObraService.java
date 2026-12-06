@@ -166,6 +166,7 @@ public class AccesoObraService {
                 .map(usuario -> UsuarioAsignableDTO.builder()
                         .id(usuario.getId())
                         .username(usuario.getUsername())
+                        .correo(usuario.getCorreo())
                         .rol(usuario.getRol())
                         .build())
                 .toList();
@@ -181,6 +182,7 @@ public class AccesoObraService {
         return AccesoObraDTO.builder()
                 .usuarioId(usuario.getId())
                 .username(usuario.getUsername())
+                .correo(usuario.getCorreo())
                 .rol(usuario.getRol())
                 .build();
     }

@@ -61,12 +61,14 @@ import com.convecsa.erp.construccion.entity.PeriodoCc;
 import com.convecsa.erp.construccion.entity.PresupuestoVersion;
 import com.convecsa.erp.construccion.entity.Proyecto;
 import com.convecsa.erp.construccion.entity.ProyectoResponsable;
+import com.convecsa.erp.construccion.entity.DestacamentoCc;
 import com.convecsa.erp.construccion.entity.TareoCcDia;
 import com.convecsa.erp.construccion.entity.ValeSalidaItem;
 import com.convecsa.erp.construccion.repository.BoletaCcEnvioCorreoRepository;
 import com.convecsa.erp.construccion.repository.BoletaCcRepository;
 import com.convecsa.erp.construccion.repository.CcParametroAnualRepository;
 import com.convecsa.erp.construccion.repository.ContratoCcRepository;
+import com.convecsa.erp.construccion.repository.DestacamentoCcRepository;
 import com.convecsa.erp.construccion.repository.CuadrillaMiembroRepository;
 import com.convecsa.erp.construccion.repository.CuadrillaObraRepository;
 import com.convecsa.erp.construccion.repository.PartidaPresupuestoRepository;
@@ -85,6 +87,7 @@ import com.convecsa.erp.construccion.support.CcLiquidacionInput;
 import com.convecsa.erp.construccion.support.CcLiquidacionResult;
 import com.convecsa.erp.construccion.support.CcParametros;
 import com.convecsa.erp.construccion.support.HorasExtrasCc;
+import com.convecsa.erp.construccion.support.ObraVigenteResolver;
 import com.convecsa.erp.construccion.support.DominicalCc;
 import com.convecsa.erp.construccion.support.RentaQuintaProyeccionService;
 import com.convecsa.erp.construccion.support.AuditoriaObraRegistrar;
@@ -121,6 +124,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.WeekFields;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -148,6 +152,7 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
     private final PersonaRepository personaRepository;
     private final CcParametroAnualRepository parametroRepository;
     private final ContratoCcRepository contratoCcRepository;
+    private final DestacamentoCcRepository destacamentoCcRepository;
     private final PeriodoCcRepository periodoCcRepository;
     private final TareoCcDiaRepository tareoCcDiaRepository;
     private final BoletaCcRepository boletaCcRepository;
@@ -612,9 +617,32 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
     @Transactional(readOnly = true)
     public List<PersonalObraDTO> listarPersonal(Long proyectoId) {
         buscarProyecto(proyectoId);
-        return contratoCcRepository.findActivosByProyectoId(proyectoId).stream()
+        LocalDate hoy = LocalDate.now();
+        List<PersonalObraDTO> base = contratoCcRepository.findActivosByProyectoId(proyectoId).stream()
                 .map(ConstruccionServiceImpl::toPersonalDto)
                 .toList();
+        List<PersonalObraDTO> destacados = destacamentoCcRepository
+                .findByProyectoId(proyectoId).stream()
+                .filter(destacamento -> !destacamento.getFechaHasta().isBefore(hoy))
+                .map(ConstruccionServiceImpl::toPersonalDestacadoDto)
+                .toList();
+        return unirPersonal(base, destacados);
+    }
+
+    private static List<PersonalObraDTO> unirPersonal(
+            List<PersonalObraDTO> base, List<PersonalObraDTO> destacados) {
+        Map<Long, PersonalObraDTO> porPersona = new LinkedHashMap<>();
+        for (PersonalObraDTO item : base) {
+            porPersona.putIfAbsent(item.getPersonaId(), item);
+        }
+        for (PersonalObraDTO item : destacados) {
+            porPersona.putIfAbsent(item.getPersonaId(), item);
+        }
+        List<PersonalObraDTO> unidos = new ArrayList<>(porPersona.values());
+        unidos.sort(Comparator
+                .comparing(PersonalObraDTO::getApellidos, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(PersonalObraDTO::getNombres, String.CASE_INSENSITIVE_ORDER));
+        return unidos;
     }
 
     @Override
@@ -841,19 +869,34 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
                 .sctrPension(nz(periodo.getProyecto().getTasaSctrPension()))
                 .build();
         Map<Long, ContratoCc> personal = personalPorPersona(proyectoId);
+        Map<Long, DestacamentoCc> destacadosPorPersona = destacamentosPorPersona(proyectoId);
         Map<Long, List<TareoCcDia>> porPersona = tareoCcDiaRepository
                 .findByPeriodoIdOrderByPersonaIdAscFechaAsc(periodoId)
                 .stream()
                 .collect(Collectors.groupingBy(dia -> dia.getPersona().getId(), LinkedHashMap::new, Collectors.toList()));
 
         List<BoletaCcResumenDTO> boletas = new ArrayList<>();
-        for (Map.Entry<Long, ContratoCc> entry : personal.entrySet()) {
-            List<TareoCcDia> dias = porPersona.getOrDefault(entry.getKey(), List.of());
+        for (Map.Entry<Long, List<TareoCcDia>> entry : porPersona.entrySet()) {
+            List<TareoCcDia> dias = entry.getValue();
             if (dias.isEmpty()) {
                 continue;
             }
-            ContratoCc contratoCc = entry.getValue();
-            CcLiquidacionInput input = agregarTareo(dias, contratoCc, periodo);
+            Long personaId = entry.getKey();
+            ContratoCc contratoCc = personal.get(personaId);
+            DestacamentoCc destacado = destacadosPorPersona.get(personaId);
+            if (contratoCc == null && destacado == null) {
+                continue;
+            }
+            if (contratoCc == null) {
+                contratoCc = destacado.getContrato().getConstruccionCivil();
+            }
+            if (contratoCc == null) {
+                continue;
+            }
+            ContratoCc contratoLiquidacion = destacado == null
+                    ? contratoCc
+                    : contratoConCategoria(contratoCc, destacado);
+            CcLiquidacionInput input = agregarTareo(dias, contratoLiquidacion, periodo);
             CcLiquidacionResult preliminar = calculoNominaCcService.calcular(input, parametros);
             BigDecimal rentaQuinta = rentaQuintaProyeccionService.proyectar(
                     contratoCc.getContrato().getPersona().getNumeroDocumento(),
@@ -1052,7 +1095,9 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
 
     private void asegurarTareoInicial(PeriodoCc periodo) {
         List<ContratoCc> personal = contratoCcRepository.findActivosByProyectoId(periodo.getProyecto().getId());
-        if (personal.isEmpty()) {
+        List<DestacamentoCc> destacados = destacamentoCcRepository.findVigentesEnRango(
+                periodo.getProyecto().getId(), periodo.getFechaDesde(), periodo.getFechaHasta());
+        if (personal.isEmpty() && destacados.isEmpty()) {
             return;
         }
         CcParametroAnual parametros = parametrosVigentes(periodo.getFechaHasta().getYear());
@@ -1061,14 +1106,38 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
         List<LocalDate> fechas = fechasDe(periodo);
         for (ContratoCc contratoCc : personal) {
             Persona persona = contratoCc.getContrato().getPersona();
+            List<DestacamentoCc> vigentes = destacamentosDe(destacados, persona.getId());
             for (LocalDate fecha : fechas) {
                 if (existentes.containsKey(clave(persona.getId(), fecha))) {
+                    continue;
+                }
+                // Si ese día el obrero está destacado a otra obra, su tareo no va aquí.
+                if (ObraVigenteResolver.destacamentoEn(vigentes, fecha).isPresent()) {
                     continue;
                 }
                 TareoCcDia dia = nuevoDiaDefault(periodo, persona, fecha, contratoCc, parametros);
                 tareoCcDiaRepository.save(dia);
             }
         }
+        for (DestacamentoCc destacamento : destacados) {
+            Persona persona = destacamento.getContrato().getPersona();
+            for (LocalDate fecha : fechas) {
+                if (fecha.isBefore(destacamento.getFechaDesde()) || fecha.isAfter(destacamento.getFechaHasta())) {
+                    continue;
+                }
+                if (existentes.containsKey(clave(persona.getId(), fecha))) {
+                    continue;
+                }
+                TareoCcDia dia = nuevoDiaDefault(periodo, persona, fecha, null, parametros);
+                tareoCcDiaRepository.save(dia);
+            }
+        }
+    }
+
+    private static List<DestacamentoCc> destacamentosDe(List<DestacamentoCc> destacamentos, Long personaId) {
+        return destacamentos.stream()
+                .filter(destacamento -> destacamento.getContrato().getPersona().getId().equals(personaId))
+                .toList();
     }
 
     private TareoCcDia nuevoDiaDefault(
@@ -1076,8 +1145,7 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
             Persona persona,
             LocalDate fecha,
             ContratoCc contratoCc,
-            CcParametroAnual parametros) {
-        TareoCcDia dia = new TareoCcDia();
+            CcParametroAnual parametros) {        TareoCcDia dia = new TareoCcDia();
         dia.setPeriodo(periodo);
         dia.setPersona(persona);
         dia.setFecha(fecha);
@@ -1272,6 +1340,45 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
             mapa.put(contratoCc.getContrato().getPersona().getId(), contratoCc);
         }
         return mapa;
+    }
+
+    /**
+     * Personal destacado a la obra con un rango que toca el mes consultado.
+     * La clave es la persona y el valor el destacamento más reciente.
+     */
+    private Map<Long, DestacamentoCc> destacamentosPorPersona(Long proyectoId) {
+        LocalDate hoy = LocalDate.now();
+        Map<Long, DestacamentoCc> mapa = new LinkedHashMap<>();
+        LocalDate desde = hoy.withDayOfMonth(1).minusMonths(1);
+        LocalDate hasta = hoy.withDayOfMonth(1).plusMonths(12);
+        for (DestacamentoCc destacamento : destacamentoCcRepository.findVigentesEnRango(proyectoId, desde, hasta)) {
+            mapa.putIfAbsent(destacamento.getContrato().getPersona().getId(), destacamento);
+        }
+        return mapa;
+    }
+
+    /**
+     * Copia del contrato RCC con la categoría y el centro de costo del destacamento,
+     * para que la liquidación use los datos de la obra destino.
+     */
+    private static ContratoCc contratoConCategoria(ContratoCc base, DestacamentoCc destacamento) {
+        if (destacamento.getCategoriaObrera() == null && destacamento.getCentroCosto() == null) {
+            return base;
+        }
+        ContratoCc copia = new ContratoCc();
+        copia.setContrato(base.getContrato());
+        copia.setCategoria(destacamento.getCategoriaObrera() == null
+                ? base.getCategoria()
+                : destacamento.getCategoriaObrera());
+        copia.setEspecialidadBae(base.getEspecialidadBae());
+        copia.setAfiliadoSindical(base.isAfiliadoSindical());
+        copia.setCuotaSindical(base.getCuotaSindical());
+        copia.setHijosEscolaridad(base.getHijosEscolaridad());
+        copia.setProyecto(destacamento.getProyecto());
+        copia.setCentroCosto(destacamento.getCentroCosto() == null
+                ? base.getCentroCosto()
+                : destacamento.getCentroCosto());
+        return copia;
     }
 
     private CcParametroAnual parametrosVigentes(int anio) {
@@ -1750,6 +1857,31 @@ public class ConstruccionServiceImpl implements InterfazConstruccionService {
                 .centroCosto(contratoCc.getCentroCosto())
                 .fechaIngreso(contrato.getFechaInicio())
                 .fechaCese(contrato.getFechaFin())
+                .build();
+    }
+
+    private static PersonalObraDTO toPersonalDestacadoDto(DestacamentoCc destacamento) {
+        Contrato contrato = destacamento.getContrato();
+        Persona persona = contrato.getPersona();
+        ContratoCc base = contrato.getConstruccionCivil();
+        CategoriaObrera categoria = ObraVigenteResolver.categoriaEn(base, destacamento, CategoriaObrera.PEON);
+        return PersonalObraDTO.builder()
+                .personaId(persona.getId())
+                .contratoId(contrato.getId())
+                .nombres(persona.getNombres())
+                .apellidos(persona.getApellidos())
+                .numeroDocumento(persona.getNumeroDocumento())
+                .categoria(categoria)
+                .especialidadBae(base == null ? null : base.getEspecialidadBae())
+                .hijosEscolaridad(base == null ? 0 : base.getHijosEscolaridad())
+                .afiliadoSindical(base != null && base.isAfiliadoSindical())
+                .centroCosto(destacamento.getCentroCosto() != null
+                        ? destacamento.getCentroCosto()
+                        : (base == null ? null : base.getCentroCosto()))
+                .fechaIngreso(destacamento.getFechaDesde())
+                .fechaCese(destacamento.getFechaHasta())
+                .origenObra(base == null || base.getProyecto() == null ? null : base.getProyecto().getNombre())
+                .destacamentoHasta(destacamento.getFechaHasta())
                 .build();
     }
 

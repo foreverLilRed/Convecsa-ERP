@@ -10,5 +10,6 @@ public class UsuarioAsignableDTO {
 
     private final Long id;
     private final String username;
+    private final String correo;
     private final RolUsuario rol;
 }

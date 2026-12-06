@@ -10,6 +10,8 @@ import com.convecsa.erp.construccion.dto.PartidasPresupuestoGuardarRequest;
 import com.convecsa.erp.construccion.dto.PeriodoCcDTO;
 import com.convecsa.erp.construccion.dto.PeriodoCcRequest;
 import com.convecsa.erp.construccion.dto.PersonalObraDTO;
+import com.convecsa.erp.construccion.dto.DestacamentoCcDTO;
+import com.convecsa.erp.construccion.dto.DestacamentoCcRequest;
 import com.convecsa.erp.construccion.dto.PresupuestoDTO;
 import com.convecsa.erp.construccion.dto.PresupuestoVersionRequest;
 import com.convecsa.erp.construccion.dto.ProyectoDTO;
@@ -81,6 +83,7 @@ import com.convecsa.erp.construccion.service.InterfazConstruccionService;
 import com.convecsa.erp.construccion.service.InterfazFinanciamientoService;
 import com.convecsa.erp.construccion.service.InterfazRentabilidadObraService;
 import com.convecsa.erp.construccion.service.InterfazRecursosObraService;
+import com.convecsa.erp.construccion.service.InterfazDestacamentoCcService;
 import com.convecsa.erp.construccion.service.InterfazTransversalObraService;
 import com.convecsa.erp.construccion.service.InterfazValorizacionService;
 import com.convecsa.erp.construccion.support.AccesoObraService;
@@ -122,6 +125,7 @@ public class ConstruccionController {
     private final InterfazRentabilidadObraService rentabilidadService;
     private final InterfazTransversalObraService transversalService;
     private final InterfazRecursosObraService recursosService;
+    private final InterfazDestacamentoCcService destacamentoCcService;
     private final AccesoObraService accesoObraService;
 
     @GetMapping("/catalogos")
@@ -778,6 +782,48 @@ public class ConstruccionController {
     @GetMapping("/{id:\\d+}/personal")
     public List<PersonalObraDTO> personal(@PathVariable Long id) {
         return construccionService.listarPersonal(id);
+    }
+
+    @GetMapping("/{id:\\d+}/destacamentos")
+    public List<DestacamentoCcDTO> destacamentos(@PathVariable Long id) {
+        return destacamentoCcService.listarPorProyecto(id);
+    }
+
+    @PostMapping("/{id:\\d+}/destacamentos")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DestacamentoCcDTO crearDestacamento(
+            @PathVariable Long id,
+            @Valid @RequestBody DestacamentoCcRequest request) {
+        return destacamentoCcService.crear(id, request);
+    }
+
+    @PutMapping("/{id:\\d+}/destacamentos/{destacamentoId:\\d+}")
+    public DestacamentoCcDTO actualizarDestacamento(
+            @PathVariable Long id,
+            @PathVariable Long destacamentoId,
+            @Valid @RequestBody DestacamentoCcRequest request) {
+        return destacamentoCcService.actualizar(id, destacamentoId, request);
+    }
+
+    @DeleteMapping("/{id:\\d+}/destacamentos/{destacamentoId:\\d+}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminarDestacamento(@PathVariable Long id, @PathVariable Long destacamentoId) {
+        destacamentoCcService.eliminar(id, destacamentoId);
+    }
+
+    @GetMapping(value = "/{id:\\d+}/destacamentos/{destacamentoId:\\d+}/documento", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> documentoDestacamento(
+            @PathVariable Long id,
+            @PathVariable Long destacamentoId) {
+        String html = destacamentoCcService.documento(id, destacamentoId);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8));
+        return new ResponseEntity<>(html, headers, HttpStatus.OK);
+    }
+
+    @GetMapping("/contratos/{contratoId:\\d+}/destacamentos")
+    public List<DestacamentoCcDTO> destacamentosPorContrato(@PathVariable Long contratoId) {
+        return destacamentoCcService.listarPorContrato(contratoId);
     }
 
     @GetMapping("/{id:\\d+}/periodos")

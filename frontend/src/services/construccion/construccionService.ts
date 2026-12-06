@@ -13,6 +13,8 @@ import type {
   ConstruccionCatalogos,
   CuadrillaMiembroRequest,
   CuadrillaObra,
+  DestacamentoCc,
+  DestacamentoCcRequest,
   CuadrillaObraRequest,
   CronogramaPartida,
   CurvaS,
@@ -366,6 +368,43 @@ export function devolverValeSalida(proyectoId: number, valeId: number): Promise<
 
 export function listarPersonalObra(proyectoId: number): Promise<PersonalObra[]> {
   return apiRequest<PersonalObra[]>(`/api/proyectos/${proyectoId}/personal`)
+}
+
+export function listarDestacamentos(proyectoId: number): Promise<DestacamentoCc[]> {
+  return apiRequest<DestacamentoCc[]>(`/api/proyectos/${proyectoId}/destacamentos`)
+}
+
+export function crearDestacamento(
+  proyectoId: number,
+  request: DestacamentoCcRequest,
+): Promise<DestacamentoCc> {
+  return apiRequest<DestacamentoCc>(`/api/proyectos/${proyectoId}/destacamentos`, {
+    method: 'POST',
+    body: JSON.stringify(request),
+  })
+}
+
+export function actualizarDestacamento(
+  proyectoId: number,
+  destacamentoId: number,
+  request: DestacamentoCcRequest,
+): Promise<DestacamentoCc> {
+  return apiRequest<DestacamentoCc>(
+    `/api/proyectos/${proyectoId}/destacamentos/${destacamentoId}`,
+    { method: 'PUT', body: JSON.stringify(request) },
+  )
+}
+
+export function eliminarDestacamento(proyectoId: number, destacamentoId: number): Promise<void> {
+  return apiRequest<void>(`/api/proyectos/${proyectoId}/destacamentos/${destacamentoId}`, {
+    method: 'DELETE',
+  })
+}
+
+export function abrirDocumentoDestacamento(proyectoId: number, destacamentoId: number): Promise<void> {
+  return openAuthenticatedRequest(
+    `/api/proyectos/${proyectoId}/destacamentos/${destacamentoId}/documento`,
+  )
 }
 
 export function listarPeriodosCc(proyectoId: number): Promise<PeriodoCc[]> {

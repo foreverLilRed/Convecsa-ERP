@@ -35,6 +35,7 @@ import ProyectoAvancesPage from '@/pages/proyectos/ProyectoAvancesPage.vue'
 import ProyectoFinanciamientoPage from '@/pages/proyectos/ProyectoFinanciamientoPage.vue'
 import ProyectoRentabilidadPage from '@/pages/proyectos/ProyectoRentabilidadPage.vue'
 import ProyectoRecursosPage from '@/pages/proyectos/ProyectoRecursosPage.vue'
+import ProyectoPersonalPage from '@/pages/proyectos/ProyectoPersonalPage.vue'
 import ProyectoDocumentosPage from '@/pages/proyectos/ProyectoDocumentosPage.vue'
 import ProyectoBitacoraPage from '@/pages/proyectos/ProyectoBitacoraPage.vue'
 import ProyectoMaterialesPage from '@/pages/proyectos/ProyectoMaterialesPage.vue'
@@ -54,6 +55,7 @@ const RUTAS_FICHA_NO_ALMACEN = new Set([
   'proyecto-planilla',
   'proyecto-presupuesto',
   'proyecto-recursos',
+  'proyecto-personal',
   'proyecto-avances',
   'proyecto-financiamiento',
   'proyecto-rentabilidad',
@@ -227,6 +229,11 @@ const router = createRouter({
               path: 'recursos',
               name: 'proyecto-recursos',
               component: ProyectoRecursosPage,
+            },
+            {
+              path: 'personal',
+              name: 'proyecto-personal',
+              component: ProyectoPersonalPage,
             },
             {
               path: 'avances',

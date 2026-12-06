@@ -10,5 +10,6 @@ public class AccesoObraDTO {
 
     private final Long usuarioId;
     private final String username;
+    private final String correo;
     private final RolUsuario rol;
 }

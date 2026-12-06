@@ -5,7 +5,8 @@
     <h3 id="faq-obra" class="mt-8 text-lg font-semibold text-palette-navy">No veo una obra</h3>
     <p class="mt-3 text-sm leading-relaxed text-slate-600">
       El listado de Obras solo muestra proyectos a los que su usuario tiene acceso. Pida a Superadmin o Admin que
-      abra la ficha → Resumen → Accesos, agregue su usuario y pulse <strong>Guardar accesos</strong>. Gerencia ve
+      abra la ficha → Resumen → <strong>Personal Operativo</strong> y lo asigne con el buscador; la asignación se
+      guarda al elegirlo. Gerencia ve
       todas las obras. Si la obra está inactiva, puede no operar igual que una en ejecución: revise el interruptor
       Activo y el estado (en ejecución, paralizada, liquidada).
     </p>

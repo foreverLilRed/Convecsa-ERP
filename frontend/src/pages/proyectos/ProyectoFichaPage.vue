@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Combobox,
@@ -18,6 +19,15 @@ import {
 } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableEmpty,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   actualizarProyecto,
@@ -33,11 +43,11 @@ import {
 import { getSession } from '@/services/auth/authService'
 import { listarPersonas } from '@/services/persona/personaService'
 import { esAlmacen, esGerencia } from '@/types/auth'
-import type { AccesoObra, AlertaObra, EstadoObra, NivelRiesgoObra, RolResponsableObra, UsuarioAsignable } from '@/types/construccion'
+import type { AccesoObra, AccesoObraRequest, AlertaObra, EstadoObra, NivelRiesgoObra, RolResponsableObra, UsuarioAsignable } from '@/types/construccion'
 import type { PersonaResumenDTO } from '@/types/persona'
 import { fieldInputClass, fieldSelectClass, tabsListClass } from './fieldClasses'
 
-type TabFicha = 'resumen' | 'tareo' | 'planilla' | 'presupuesto' | 'almacen' | 'recursos' | 'avances' | 'financiamiento' | 'rentabilidad' | 'documentos' | 'bitacora' | 'soma'
+type TabFicha = 'resumen' | 'tareo' | 'planilla' | 'presupuesto' | 'almacen' | 'personal' | 'recursos' | 'avances' | 'financiamiento' | 'rentabilidad' | 'documentos' | 'bitacora' | 'soma'
 
 type PersonaOpcion = Pick<PersonaResumenDTO, 'id' | 'nombres' | 'apellidos' | 'numeroDocumento'>
 
@@ -71,7 +81,7 @@ const accesos = ref<AccesoObra[]>([])
 const accesoOpciones = ref<UsuarioAsignable[]>([])
 const accesoPick = ref('')
 const accesoSearch = ref('')
-const savingAccesos = ref(false)
+const savingPersonalOperativo = ref(false)
 let accesoTimer: ReturnType<typeof setTimeout> | undefined
 const searchTimers: Partial<Record<RolResponsableObra, ReturnType<typeof setTimeout>>> = {}
 
@@ -91,6 +101,7 @@ const tab = computed<TabFicha>(() => {
   if (route.name === 'proyecto-presupuesto') return 'presupuesto'
   if (route.name === 'proyecto-almacen') return 'almacen'
   if (route.name === 'proyecto-recursos') return 'recursos'
+  if (route.name === 'proyecto-personal') return 'personal'
   if (route.name === 'proyecto-avances') return 'avances'
   if (route.name === 'proyecto-financiamiento') return 'financiamiento'
   if (route.name === 'proyecto-rentabilidad') return 'rentabilidad'
@@ -236,6 +247,10 @@ function onTab(value: string | number) {
     void router.push({ name: 'proyecto-recursos', params: { id } })
     return
   }
+  if (siguiente === 'personal') {
+    void router.push({ name: 'proyecto-personal', params: { id } })
+    return
+  }
   if (siguiente === 'avances') {
     void router.push({ name: 'proyecto-avances', params: { id } })
     return
@@ -297,29 +312,32 @@ function onAccesoChange(value: unknown) {
   if (!elegido || accesos.value.some((acceso) => acceso.usuarioId === elegido.id)) {
     return
   }
-  accesos.value = [
-    ...accesos.value,
-    { usuarioId: elegido.id, username: elegido.username, rol: elegido.rol },
-  ]
+  void guardarPersonalOperativo([
+    ...accesos.value.map((acceso) => ({ usuarioId: acceso.usuarioId })),
+    { usuarioId: elegido.id },
+  ])
   accesoPick.value = ''
 }
 
 function quitarAcceso(usuarioId: number) {
-  accesos.value = accesos.value.filter((acceso) => acceso.usuarioId !== usuarioId)
+  void guardarPersonalOperativo(
+    accesos.value
+      .filter((acceso) => acceso.usuarioId !== usuarioId)
+      .map((acceso) => ({ usuarioId: acceso.usuarioId })),
+  )
 }
 
-async function onGuardarAccesos() {
-  savingAccesos.value = true
+async function guardarPersonalOperativo(lista: AccesoObraRequest[]) {
+  savingPersonalOperativo.value = true
   try {
-    accesos.value = await guardarAccesosObra(
-      proyectoId.value,
-      accesos.value.map((acceso) => ({ usuarioId: acceso.usuarioId })),
-    )
-    toast.success('Accesos guardados.')
+    accesos.value = await guardarAccesosObra(proyectoId.value, lista)
+    accesoPick.value = ''
+    accesoSearch.value = ''
+    toast.success('Personal operativo actualizado.')
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : 'No se pudieron guardar los accesos.')
+    toast.error(err instanceof Error ? err.message : 'No se pudo actualizar el personal operativo.')
   } finally {
-    savingAccesos.value = false
+    savingPersonalOperativo.value = false
   }
 }
 
@@ -594,6 +612,13 @@ onUnmounted(() => {
           Almacén
         </TabsTrigger>
         <TabsTrigger
+          v-if="tabVisible('personal')"
+          value="personal"
+          class="h-9 rounded-lg px-4 text-sm text-slate-500 data-active:bg-white data-active:text-palette-navy data-active:shadow-sm"
+        >
+          Personal
+        </TabsTrigger>
+        <TabsTrigger
           v-if="tabVisible('recursos')"
           value="recursos"
           class="h-9 rounded-lg px-4 text-sm text-slate-500 data-active:bg-white data-active:text-palette-navy data-active:shadow-sm"
@@ -831,13 +856,17 @@ onUnmounted(() => {
       </form>
 
       <div v-if="!loading && gerencia" class="mt-6 border-t border-slate-100 pt-4">
-        <h3 class="text-base font-semibold text-palette-navy">Accesos</h3>
+        <h3 class="text-base font-semibold text-palette-navy">
+          Personal Operativo
+          <span v-if="accesos.length" class="ml-1 font-normal text-slate-500">({{ accesos.length }})</span>
+        </h3>
         <p class="mt-1 text-sm text-slate-500">
-          Usuarios de obra (residente, supervisor o almacén). Gerencia ve todas las obras sin asignarse.
+          Usuarios del sistema que pueden entrar a esta obra: residente, supervisor, ingeniero SOMA y almacén.
+          Gerencia ve todas las obras sin necesidad de asignarse. Los obreros se asignan en la pestaña Personal.
         </p>
         <div class="mt-3 flex items-end gap-2">
           <div class="min-w-0 flex-1">
-            <label class="text-sm font-medium text-slate-700" for="ficha-acceso">Usuario</label>
+            <label class="text-sm font-medium text-slate-700" for="ficha-personal-operativo">Usuario</label>
             <Combobox
               :model-value="accesoPick || undefined"
               ignore-filter
@@ -847,10 +876,12 @@ onUnmounted(() => {
               <ComboboxAnchor class="min-w-0 w-full">
                 <ComboboxTrigger as-child>
                   <Button
-                    id="ficha-acceso"
+                    id="ficha-personal-operativo"
                     variant="outline"
                     class="mt-1.5 h-10 min-w-0 w-full justify-between overflow-hidden rounded-lg border-slate-200 px-3 font-normal text-slate-900"
                     type="button"
+                    :disabled="savingPersonalOperativo"
+                    aria-label="Buscar personal operativo"
                   >
                     <span class="min-w-0 flex-1 truncate text-left text-slate-400">
                       Buscar por usuario
@@ -863,11 +894,19 @@ onUnmounted(() => {
                 class="z-100 max-w-[calc(100vw-2rem)] w-(--reka-combobox-trigger-width)"
                 align="start"
               >
-                <ComboboxInput v-model="accesoSearch" placeholder="Buscar usuario..." autocomplete="off" />
+                <ComboboxInput
+                  v-model="accesoSearch"
+                  placeholder="Buscar por nombre, usuario o correo..."
+                  autocomplete="off"
+                />
                 <ComboboxEmpty>Sin resultados.</ComboboxEmpty>
                 <ComboboxGroup>
                   <ComboboxItem v-for="usuario in accesoOpcionesMostrar" :key="usuario.id" :value="usuario.id">
-                    {{ usuario.username }} · {{ rolAccesoLabel(usuario.rol) }}
+                    <span class="block truncate">
+                      {{ usuario.username }}
+                      <span v-if="usuario.correo" class="text-slate-500">· {{ usuario.correo }}</span>
+                    </span>
+                    <span class="block truncate text-xs text-slate-500">{{ rolAccesoLabel(usuario.rol) }}</span>
                     <ComboboxItemIndicator>
                       <CheckIcon />
                     </ComboboxItemIndicator>
@@ -875,33 +914,53 @@ onUnmounted(() => {
                 </ComboboxGroup>
               </ComboboxList>
             </Combobox>
-          </div>
-        </div>
-        <div class="mt-3 space-y-2">
-          <div
-            v-for="acceso in accesos"
-            :key="acceso.usuarioId"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2"
-          >
-            <p class="min-w-0 truncate text-sm text-slate-800">
-              {{ acceso.username }}
-              <span class="text-slate-500">· {{ rolAccesoLabel(acceso.rol) }}</span>
+            <p class="mt-1 text-xs text-slate-500">
+              Solo usuarios activos que no son gerencia. Se asigna al elegirlo, sin guardar aparte.
             </p>
-            <Button variant="outline" class="h-8" type="button" @click="quitarAcceso(acceso.usuarioId)">
-              Quitar
-            </Button>
           </div>
-          <p v-if="!accesos.length" class="text-sm text-slate-500">Aún no hay usuarios asignados a esta obra.</p>
         </div>
-        <div class="mt-3 flex justify-end">
-          <Button
-            class="bg-palette-navy text-white hover:bg-palette-royal"
-            type="button"
-            :disabled="savingAccesos"
-            @click="onGuardarAccesos"
-          >
-            Guardar accesos
-          </Button>
+        <div class="mt-3 overflow-hidden rounded-lg border border-slate-200">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Usuario</TableHead>
+                <TableHead>Rol</TableHead>
+                <TableHead class="text-right">Acción</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow v-for="acceso in accesos" :key="acceso.usuarioId">
+                <TableCell class="font-medium text-slate-800">
+                  {{ acceso.username }}
+                  <span v-if="acceso.correo" class="block text-xs text-slate-500">
+                    {{ acceso.correo }}
+                  </span>
+                </TableCell>
+                <TableCell>
+                  <Badge class="border border-slate-200 bg-slate-50 text-slate-700">
+                    {{ rolAccesoLabel(acceso.rol) }}
+                  </Badge>
+                </TableCell>
+                <TableCell class="text-right">
+                  <Button
+                    variant="outline"
+                    class="h-8"
+                    type="button"
+                    :disabled="savingPersonalOperativo"
+                    @click="quitarAcceso(acceso.usuarioId)"
+                  >
+                    Quitar
+                  </Button>
+                </TableCell>
+              </TableRow>
+              <TableEmpty v-if="!accesos.length" :colspan="3">
+                <span class="text-slate-500">
+                  Aún no hay personal operativo asignado. Use el buscador para agregar residente, supervisor,
+                  ingeniero SOMA o almacén.
+                </span>
+              </TableEmpty>
+            </TableBody>
+          </Table>
         </div>
       </div>
     </div>

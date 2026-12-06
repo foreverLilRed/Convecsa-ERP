@@ -44,7 +44,7 @@
     <h3 id="flujo-obra" class="mt-8 text-lg font-semibold text-palette-navy">Ciclo de una obra</h3>
     <ol class="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600">
       <li>
-        <strong>Crear la obra</strong> (gerencia) y asignar accesos, residente, maestro y supervisor SSOMA. Cargar
+        <strong>Crear la obra</strong> (gerencia) y asignar el personal operativo, residente, maestro y supervisor SSOMA. Cargar
         riesgo y tasas SCTR.
       </li>
       <li>

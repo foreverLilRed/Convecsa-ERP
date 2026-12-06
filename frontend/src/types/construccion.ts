@@ -208,6 +208,44 @@ export type PersonalObra = {
   centroCosto: string | null
   fechaIngreso: string | null
   fechaCese: string | null
+  origenObra: string | null
+  destacamentoHasta: string | null
+}
+
+export type DestacamentoCc = {
+  id: number
+  contratoId: number
+  personaId: number
+  personaNombres: string
+  personaApellidos: string
+  numeroDocumento: string
+  proyectoId: number
+  proyectoCodigo: string
+  proyectoNombre: string
+  proyectoOrigenId: number | null
+  proyectoOrigenNombre: string | null
+  fechaDesde: string
+  fechaHasta: string
+  motivo: string
+  centroCosto: string | null
+  categoriaObrera: 'OPERARIO' | 'OFICIAL' | 'PEON' | null
+  plantillaId: number | null
+  plantillaCodigo: string | null
+  fechaEmision: string
+  ciudadEmision: string | null
+  estado: 'PROGRAMADO' | 'VIGENTE' | 'VENCIDO'
+}
+
+export type DestacamentoCcRequest = {
+  contratoId: number
+  proyectoId: number
+  fechaDesde: string
+  fechaHasta: string
+  motivo: string
+  centroCosto?: string | null
+  categoriaObrera?: 'OPERARIO' | 'OFICIAL' | 'PEON' | null
+  plantillaId?: number | null
+  ciudadEmision?: string | null
 }
 
 export type PeriodoCc = {
@@ -1019,6 +1057,7 @@ export type AlertaObra = {
 export type AccesoObra = {
   usuarioId: number
   username: string
+  correo: string | null
   rol: RolUsuario
 }
 
@@ -1029,6 +1068,7 @@ export type AccesoObraRequest = {
 export type UsuarioAsignable = {
   id: number
   username: string
+  correo: string | null
   rol: RolUsuario
 }
 

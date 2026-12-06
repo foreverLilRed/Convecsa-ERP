@@ -17,7 +17,7 @@ export type PlantillaCampo = {
   requerido: boolean
 }
 
-export type UsoPlantilla = 'CONTRATO' | 'ADENDA'
+export type UsoPlantilla = 'CONTRATO' | 'ADENDA' | 'DESTACAMENTO'
 
 export type PlantillaContrato = {
   id: number

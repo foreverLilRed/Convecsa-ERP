@@ -21,4 +21,8 @@ public class PersonalObraDTO {
     private final String centroCosto;
     private final LocalDate fechaIngreso;
     private final LocalDate fechaCese;
+    /** Nombre de la obra de origen cuando la persona está destacada; null si es personal base. */
+    private final String origenObra;
+    /** Fin del destacamento vigente en esta obra; null si es personal base. */
+    private final LocalDate destacamentoHasta;
 }
