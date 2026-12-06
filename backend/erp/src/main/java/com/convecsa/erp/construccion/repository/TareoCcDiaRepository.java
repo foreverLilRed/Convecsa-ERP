@@ -32,5 +32,11 @@ public interface TareoCcDiaRepository extends JpaRepository<TareoCcDia, Long> {
 
     List<TareoCcDia> findByFechaBetween(LocalDate desde, LocalDate hasta);
 
+    @Query("""
+            select max(t.fecha) from TareoCcDia t
+            where t.periodo.proyecto.id = :proyectoId
+            """)
+    LocalDate findUltimaFechaByProyectoId(@Param("proyectoId") Long proyectoId);
+
     void deleteByPeriodoId(Long periodoId);
 }

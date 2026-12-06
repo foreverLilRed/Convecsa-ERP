@@ -4,25 +4,27 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableEmpty,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { getSession } from '@/services/auth/authService'
 import {
   crearProyecto,
   listarProyectos,
+  listarResumenesObra,
   obtenerCatalogosConstruccion,
 } from '@/services/construccion/construccionService'
 import { esAlmacen, esGerencia } from '@/types/auth'
-import type { ConstruccionCatalogos, Proyecto } from '@/types/construccion'
+import type { ConstruccionCatalogos, Proyecto, ProyectoResumen } from '@/types/construccion'
+
+type FiltroObra = 'TODAS' | 'ACTIVAS' | 'EJECUCION' | 'PARALIZADAS'
+
+const FILTROS: { value: FiltroObra; label: string }[] = [
+  { value: 'TODAS', label: 'Todas' },
+  { value: 'ACTIVAS', label: 'Activas' },
+  { value: 'EJECUCION', label: 'En ejecución' },
+  { value: 'PARALIZADAS', label: 'Paralizadas' },
+]
 
 const inputClass =
   'mt-1.5 block h-10 min-w-0 w-full rounded-lg border border-slate-200 bg-white px-3 py-0 text-sm text-slate-900 placeholder-slate-400 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-500/20'
@@ -31,6 +33,8 @@ const money = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN
 const router = useRouter()
 const loading = ref(true)
 const proyectos = ref<Proyecto[]>([])
+const resumenes = ref<Record<number, ProyectoResumen>>({})
+const filtro = ref<FiltroObra>('TODAS')
 const catalogos = ref<ConstruccionCatalogos | null>(null)
 const modalOpen = ref(false)
 const submitting = ref(false)
@@ -54,7 +58,62 @@ function abrirObra(id: number) {
     void router.push({ name: 'proyecto-almacen', params: { id: String(id) } })
     return
   }
-  void router.push({ name: 'proyecto-ficha', params: { id: String(id) } })
+  const ruta = router.resolve({ name: 'obra-inicio', params: { id: String(id) } })
+  const abierta = window.open(ruta.href, '_blank')
+  if (!abierta) {
+    toast.error('El navegador bloqueó la nueva pestaña. Permita ventanas emergentes para este sitio.')
+    return
+  }
+  abierta.opener = null
+}
+
+function onTarjetaKey(event: KeyboardEvent, id: number) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    abrirObra(id)
+  }
+}
+
+const proyectosFiltrados = computed(() => {
+  const lista = proyectos.value
+  if (filtro.value === 'ACTIVAS') {
+    return lista.filter((item) => item.activo)
+  }
+  if (filtro.value === 'EJECUCION') {
+    return lista.filter((item) => item.estadoObra === 'EN_EJECUCION')
+  }
+  if (filtro.value === 'PARALIZADAS') {
+    return lista.filter((item) => item.estadoObra === 'PARALIZADA')
+  }
+  return lista
+})
+
+function resumenDe(id: number): ProyectoResumen | null {
+  return resumenes.value[id] ?? null
+}
+
+function avanceBarra(resumen: ProyectoResumen | null): number {
+  const valor = Number(resumen?.avanceMesPct ?? 0)
+  return Math.max(0, Math.min(100, valor))
+}
+
+function estadoBadgeClase(proyecto: Proyecto): string {
+  if (!proyecto.activo) {
+    return 'border-slate-300 bg-slate-100 text-slate-600'
+  }
+  if (proyecto.estadoObra === 'PARALIZADA') {
+    return 'border-amber-300 bg-amber-50 text-amber-800'
+  }
+  if (proyecto.estadoObra === 'LIQUIDADA') {
+    return 'border-slate-300 bg-slate-100 text-slate-600'
+  }
+  return 'border-emerald-300 bg-emerald-50 text-emerald-800'
+}
+
+function fechaCorta(valor: string | null | undefined): string {
+  if (!valor) return '—'
+  const [y, m, d] = valor.split('-')
+  return d && m && y ? `${d}/${m}/${y}` : valor
 }
 
 const activos = computed(() => proyectos.value.filter((item) => item.activo).length)
@@ -69,9 +128,14 @@ const formAlertaUit = computed(() => {
 async function load() {
   loading.value = true
   try {
-    const [lista, cats] = await Promise.all([listarProyectos(), obtenerCatalogosConstruccion()])
+    const [lista, cats, listaResumenes] = await Promise.all([
+      listarProyectos(),
+      obtenerCatalogosConstruccion(),
+      listarResumenesObra().catch(() => [] as ProyectoResumen[]),
+    ])
     proyectos.value = lista
     catalogos.value = cats
+    resumenes.value = Object.fromEntries(listaResumenes.map((item) => [item.proyectoId, item]))
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'No se pudieron cargar las obras.')
   } finally {
@@ -238,76 +302,150 @@ async function onCrear() {
       tareo ni la liquidación.
     </div>
 
-    <div class="mt-6 rounded-lg border border-palette-cyan/70 bg-white px-4 py-5 sm:px-6 sm:py-6">
-      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p class="text-sm text-slate-500">
-          {{ loading ? 'Cargando…' : `${activos} obra${activos === 1 ? '' : 's'} activa${activos === 1 ? '' : 's'}` }}
-        </p>
-        <Button
-          v-if="gerencia"
-          class="h-10 bg-palette-navy px-4 text-white hover:bg-palette-royal"
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar obras">
+        <button
+          v-for="item in FILTROS"
+          :key="item.value"
           type="button"
-          @click="modalOpen = true"
+          class="rounded-full border px-3 py-1.5 text-xs font-semibold transition"
+          :class="filtro === item.value
+            ? 'border-palette-navy bg-palette-navy text-white'
+            : 'border-slate-200 bg-white text-slate-600 hover:border-palette-cyan hover:text-palette-navy'"
+          @click="filtro = item.value"
         >
-          <PlusIcon data-icon="inline-start" />
-          Nueva obra
-        </Button>
+          {{ item.label }}
+        </button>
       </div>
-
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Código</TableHead>
-            <TableHead>Nombre</TableHead>
-            <TableHead>Ubicación</TableHead>
-            <TableHead>Centro de costo</TableHead>
-            <TableHead>Riesgo</TableHead>
-            <TableHead>SCTR</TableHead>
-            <TableHead>Valor de obra</TableHead>
-            <TableHead>Estado</TableHead>
-            <TableHead class="text-right">Acciones</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-if="loading">
-            <TableCell colspan="9"><Skeleton class="h-8 w-full" /></TableCell>
-          </TableRow>
-          <TableEmpty v-else-if="proyectos.length === 0" :colspan="9">
-            No hay obras registradas.
-          </TableEmpty>
-          <TableRow v-for="proyecto in proyectos" v-else :key="proyecto.id">
-            <TableCell class="font-medium">{{ proyecto.codigo }}</TableCell>
-            <TableCell>{{ proyecto.nombre }}</TableCell>
-            <TableCell>{{ proyecto.ubicacion || '—' }}</TableCell>
-            <TableCell>{{ proyecto.centroCosto || '—' }}</TableCell>
-            <TableCell>{{ riesgoLabel(proyecto.nivelRiesgo) }}</TableCell>
-            <TableCell>
-              {{ formatTasa(proyecto.tasaSctrSalud) }} / {{ formatTasa(proyecto.tasaSctrPension) }}
-            </TableCell>
-            <TableCell>
-              {{ formatValor(proyecto.valorObra) }}
-              <span
-                v-if="proyecto.alertaUit"
-                class="ml-2 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800"
-              >
-                UIT &gt; 50
-              </span>
-            </TableCell>
-            <TableCell>{{ estadoCelda(proyecto) }}</TableCell>
-            <TableCell class="text-right">
-              <Button
-                variant="outline"
-                class="h-8 px-3 text-xs"
-                type="button"
-                @click="abrirObra(proyecto.id)"
-              >
-                Abrir
-              </Button>
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
+      <Button
+        v-if="gerencia"
+        class="h-10 bg-palette-navy px-4 text-white hover:bg-palette-royal"
+        type="button"
+        @click="modalOpen = true"
+      >
+        <PlusIcon data-icon="inline-start" />
+        Nueva obra
+      </Button>
     </div>
+
+    <p class="mt-3 text-sm text-slate-500">
+      {{ loading
+        ? 'Cargando…'
+        : `${proyectosFiltrados.length} obra${proyectosFiltrados.length === 1 ? '' : 's'} · ${activos} activa${activos === 1 ? '' : 's'}` }}
+    </p>
+
+    <div v-if="loading" class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <Skeleton v-for="card in 6" :key="card" class="h-56 w-full rounded-xl" />
+    </div>
+
+    <div v-else-if="!proyectosFiltrados.length" class="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+      <p class="text-sm text-slate-500">
+        {{ proyectos.length ? 'No hay obras con ese filtro.' : 'No hay obras registradas.' }}
+      </p>
+      <Button
+        v-if="gerencia && !proyectos.length"
+        class="mt-4 h-10 bg-palette-navy px-4 text-white hover:bg-palette-royal"
+        type="button"
+        @click="modalOpen = true"
+      >
+        <PlusIcon data-icon="inline-start" />
+        Nueva obra
+      </Button>
+    </div>
+
+    <div v-else class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <article
+        v-for="proyecto in proyectosFiltrados"
+        :key="proyecto.id"
+        role="button"
+        tabindex="0"
+        class="group flex cursor-pointer flex-col rounded-xl border border-palette-cyan/70 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-palette-royal hover:shadow-lg focus-visible:border-sky-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30"
+        :aria-label="`Abrir obra ${proyecto.nombre}`"
+        @click="abrirObra(proyecto.id)"
+        @keydown="onTarjetaKey($event, proyecto.id)"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <span class="inline-flex items-center rounded bg-palette-ice px-2 py-0.5 font-mono text-[11px] font-bold text-palette-navy">
+              {{ proyecto.codigo }}
+            </span>
+            <h3 class="mt-1.5 truncate text-base font-bold text-palette-navy" :title="proyecto.nombre">
+              {{ proyecto.nombre }}
+            </h3>
+            <p class="mt-0.5 truncate text-xs text-slate-500">
+              {{ proyecto.ubicacion || 'Sin ubicación' }}
+            </p>
+          </div>
+          <Badge class="shrink-0 border" :class="estadoBadgeClase(proyecto)">
+            {{ estadoCelda(proyecto) }}
+          </Badge>
+        </div>
+
+        <p class="mt-2 truncate text-xs text-slate-600">
+          <span v-if="proyecto.clienteRazon">{{ proyecto.clienteRazon }}</span>
+          <span v-if="proyecto.clienteRuc" class="text-slate-400"> · RUC {{ proyecto.clienteRuc }}</span>
+          <span v-if="!proyecto.clienteRazon && !proyecto.clienteRuc" class="text-slate-400">Sin cliente registrado</span>
+        </p>
+
+        <div class="mt-3 flex flex-wrap items-baseline gap-2">
+          <p class="text-lg font-bold text-palette-navy">{{ formatValor(proyecto.valorObra) }}</p>
+          <span
+            v-if="proyecto.alertaUit"
+            class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800"
+            title="El valor de obra supera 50 UIT: es una alerta informativa"
+          >
+            UIT &gt; 50
+          </span>
+        </div>
+
+        <dl class="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
+          <div>
+            <dt class="text-slate-500">Obreros</dt>
+            <dd class="font-semibold text-slate-800">{{ resumenDe(proyecto.id)?.obrerosActivos ?? '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-500">Alertas</dt>
+            <dd
+              class="font-semibold"
+              :class="(resumenDe(proyecto.id)?.alertasCriticas ?? 0) > 0 ? 'text-rose-700' : 'text-slate-800'"
+            >
+              {{ resumenDe(proyecto.id)?.alertas ?? '—' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-slate-500">Avance del mes</dt>
+            <dd class="font-semibold text-slate-800">
+              {{ resumenDe(proyecto.id)?.avanceMesPct == null ? 'Sin avance' : `${resumenDe(proyecto.id)?.avanceMesPct}%` }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-slate-500">Valorizaciones</dt>
+            <dd class="font-semibold text-slate-800">{{ resumenDe(proyecto.id)?.valorizacionesPendientes ?? 0 }} pend.</dd>
+          </div>
+        </dl>
+
+        <div
+          v-if="resumenDe(proyecto.id)?.avanceMesPct != null"
+          class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+          :title="`Avance del mes: ${resumenDe(proyecto.id)?.avanceMesPct}%`"
+        >
+          <span class="block h-full rounded-full bg-palette-royal" :style="{ width: `${avanceBarra(resumenDe(proyecto.id))}%` }" />
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+          <span>Riesgo: <strong class="text-slate-700">{{ riesgoLabel(proyecto.nivelRiesgo) }}</strong></span>
+          <span>SCTR: {{ formatTasa(proyecto.tasaSctrSalud) }} / {{ formatTasa(proyecto.tasaSctrPension) }}</span>
+          <span>{{ fechaCorta(proyecto.fechaInicio) }} – {{ fechaCorta(proyecto.fechaFin) }}</span>
+          <span v-if="proyecto.centroCosto">CC {{ proyecto.centroCosto }}</span>
+        </div>
+
+        <p class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-palette-royal group-hover:text-palette-navy">
+          Abrir obra
+          <span aria-hidden="true">→</span>
+        </p>
+      </article>
+    </div>
+
 
     <Teleport to="body">
       <Transition name="modal" :duration="{ enter: 240, leave: 220 }" @after-leave="unlockBodyScroll">

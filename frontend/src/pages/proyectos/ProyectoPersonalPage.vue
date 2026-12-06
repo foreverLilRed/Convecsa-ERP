@@ -106,7 +106,7 @@ function abrirModal() {
   const fin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0)
   form.value = {
     contratoId: '',
-    proyectoId: String(proyectoId.value),
+    proyectoId: '',
     fechaDesde: iso(inicio),
     fechaHasta: iso(fin),
     motivo: 'Destacamento a otra obra según cláusula de desplazamiento',
@@ -127,15 +127,21 @@ async function onGuardar() {
     formError.value = 'Indique el rango del destacamento.'
     return
   }
+  if (!form.value.proyectoId) {
+    formError.value = 'Seleccione la obra destino del destacamento.'
+    return
+  }
   if (form.value.fechaHasta < form.value.fechaDesde) {
     formError.value = 'La fecha hasta no puede ser anterior al desde.'
     return
   }
   acting.value = true
   try {
-    await crearDestacamento(proyectoId.value, {
+    const destinoId = Number(form.value.proyectoId || proyectoId.value)
+    const destino = obrasDestino.value.find((item) => item.id === destinoId)
+    await crearDestacamento(destinoId, {
       contratoId: Number(form.value.contratoId),
-      proyectoId: Number(form.value.proyectoId || proyectoId.value),
+      proyectoId: destinoId,
       fechaDesde: form.value.fechaDesde,
       fechaHasta: form.value.fechaHasta,
       motivo: form.value.motivo,
@@ -145,7 +151,14 @@ async function onGuardar() {
     })
     modalOpen.value = false
     await load()
-    toast.success('Obrero destacado.')
+    if (destinoId === proyectoId.value) {
+      toast.success('Obrero destacado.')
+    } else {
+      toast.success(
+        `Obrero destacado a ${destino ? `${destino.codigo} · ${destino.nombre}` : 'la obra destino'}. ` +
+          'El anexo y el tareo de esos días se gestionan en esa obra.',
+      )
+    }
   } catch (err) {
     formError.value = err instanceof Error ? err.message : 'No se pudo destacar al obrero.'
   } finally {
@@ -186,7 +199,7 @@ onMounted(() => {
   <section class="space-y-4">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div>
-        <h2 class="text-xl font-bold text-palette-navy">Personal de la obra</h2>
+        <h2 class="text-xl font-bold text-palette-navy">Obreros de la obra</h2>
         <p class="mt-1 text-sm text-slate-500">
           Personal base y obreros destacados. El destacamento mueve el tareo de esos días a esta obra.
         </p>
@@ -210,7 +223,7 @@ onMounted(() => {
     <template v-else>
       <div class="rounded-lg border border-palette-cyan/70 bg-white px-4 py-4">
         <h3 class="mb-3 text-sm font-semibold text-palette-navy">
-          Personal de la obra
+          Obreros de la obra
           <span class="ml-1 font-normal text-slate-500">({{ personal.length }})</span>
         </h3>
         <Table>
@@ -350,13 +363,14 @@ onMounted(() => {
                 </option>
               </select>
               <p class="mt-1 text-xs text-slate-500">
-                Se listan los obreros con contrato RCC activo en esta obra. Para destacar a alguien de otra obra,
-                use la pestaña de esa obra.
+                Se listan los obreros con contrato RCC activo en esta obra. Indique la obra destino: el obrero conserva
+                su contrato base y solo se mueve el tareo del rango.
               </p>
             </div>
             <div>
               <label class="text-sm font-medium text-slate-700" for="destacamento-obra">Obra destino</label>
               <select id="destacamento-obra" v-model="form.proyectoId" :class="selectClass" class="mt-1">
+                <option value="">Seleccione la obra destino</option>
                 <option v-for="item in obrasDestino" :key="item.id" :value="String(item.id)">
                   {{ item.codigo }} · {{ item.nombre }}
                 </option>

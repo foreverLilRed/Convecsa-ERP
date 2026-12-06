@@ -12,6 +12,7 @@ import com.convecsa.erp.construccion.dto.PeriodoCcRequest;
 import com.convecsa.erp.construccion.dto.PersonalObraDTO;
 import com.convecsa.erp.construccion.dto.DestacamentoCcDTO;
 import com.convecsa.erp.construccion.dto.DestacamentoCcRequest;
+import com.convecsa.erp.construccion.dto.ProyectoResumenDTO;
 import com.convecsa.erp.construccion.dto.PresupuestoDTO;
 import com.convecsa.erp.construccion.dto.PresupuestoVersionRequest;
 import com.convecsa.erp.construccion.dto.ProyectoDTO;
@@ -84,6 +85,7 @@ import com.convecsa.erp.construccion.service.InterfazFinanciamientoService;
 import com.convecsa.erp.construccion.service.InterfazRentabilidadObraService;
 import com.convecsa.erp.construccion.service.InterfazRecursosObraService;
 import com.convecsa.erp.construccion.service.InterfazDestacamentoCcService;
+import com.convecsa.erp.construccion.service.impl.ProyectoResumenService;
 import com.convecsa.erp.construccion.service.InterfazTransversalObraService;
 import com.convecsa.erp.construccion.service.InterfazValorizacionService;
 import com.convecsa.erp.construccion.support.AccesoObraService;
@@ -126,6 +128,7 @@ public class ConstruccionController {
     private final InterfazTransversalObraService transversalService;
     private final InterfazRecursosObraService recursosService;
     private final InterfazDestacamentoCcService destacamentoCcService;
+    private final ProyectoResumenService proyectoResumenService;
     private final AccesoObraService accesoObraService;
 
     @GetMapping("/catalogos")
@@ -136,6 +139,18 @@ public class ConstruccionController {
     @GetMapping
     public List<ProyectoDTO> listar(@RequestParam(required = false) Boolean activo) {
         return accesoObraService.filtrarListado(construccionService.listarProyectos(activo));
+    }
+
+    @GetMapping("/resumenes")
+    public List<ProyectoResumenDTO> resumenes(@RequestParam(required = false) Boolean activo) {
+        List<ProyectoDTO> visibles = accesoObraService.filtrarListado(construccionService.listarProyectos(activo));
+        return proyectoResumenService.resumenes(visibles.stream().map(ProyectoDTO::getId).toList());
+    }
+
+    @GetMapping("/{id:\\d+}/resumen")
+    public ProyectoResumenDTO resumenProyecto(@PathVariable Long id) {
+        accesoObraService.exigirObra(id);
+        return proyectoResumenService.resumen(id);
     }
 
     @PostMapping

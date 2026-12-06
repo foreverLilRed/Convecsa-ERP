@@ -30,6 +30,7 @@ import type {
   PersonalObra,
   Presupuesto,
   Proyecto,
+  ProyectoResumen,
   ProyectoRequest,
   ProyectoResponsableRequest,
   RecepcionRequest,
@@ -85,6 +86,15 @@ export function obtenerCatalogosConstruccion(): Promise<ConstruccionCatalogos> {
 export function listarProyectos(activo?: boolean): Promise<Proyecto[]> {
   const params = activo === undefined ? '' : `?activo=${activo}`
   return apiRequest<Proyecto[]>(`/api/proyectos${params}`)
+}
+
+export function listarResumenesObra(activo?: boolean): Promise<ProyectoResumen[]> {
+  const params = activo === undefined ? '' : `?activo=${activo}`
+  return apiRequest<ProyectoResumen[]>(`/api/proyectos/resumenes${params}`)
+}
+
+export function obtenerResumenObra(proyectoId: number): Promise<ProyectoResumen> {
+  return apiRequest<ProyectoResumen>(`/api/proyectos/${proyectoId}/resumen`)
 }
 
 export function crearProyecto(request: ProyectoRequest): Promise<Proyecto> {

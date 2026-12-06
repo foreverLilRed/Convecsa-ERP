@@ -4,6 +4,7 @@ import { getSession, isAuthenticated } from '@/services/auth/authService'
 import { esAlmacen } from '@/types/auth'
 import type { RolUsuario } from '@/types/auth'
 import AppLayout from '@/layouts/AppLayout.vue'
+import ObraLayout from '@/layouts/ObraLayout.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import AsistenciaPage from '@/pages/gestion-humana/AsistenciaPage.vue'
 import AsistenciaPlanillaPage from '@/pages/gestion-humana/AsistenciaPlanillaPage.vue'
@@ -62,6 +63,18 @@ const RUTAS_FICHA_NO_ALMACEN = new Set([
   'proyecto-documentos',
   'proyecto-bitacora',
   'proyecto-soma',
+  'obra-inicio',
+  'obra-tareo',
+  'obra-planilla',
+  'obra-presupuesto',
+  'obra-personal',
+  'obra-recursos',
+  'obra-avances',
+  'obra-financiamiento',
+  'obra-rentabilidad',
+  'obra-documentos',
+  'obra-bitacora',
+  'obra-soma',
 ])
 
 const router = createRouter({
@@ -83,6 +96,79 @@ const router = createRouter({
       name: 'gh-asistencia-planilla',
       component: AsistenciaPlanillaPage,
       meta: { requiresAuth: true },
+    },
+    {
+      path: '/obra/:id(\\d+)',
+      component: ObraLayout,
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'obra-inicio',
+          component: ProyectoFichaPage,
+          props: { embedded: true },
+        },
+        {
+          path: 'tareo',
+          name: 'obra-tareo',
+          component: ProyectoTareoPage,
+        },
+        {
+          path: 'planilla',
+          name: 'obra-planilla',
+          component: ProyectoPlanillaPage,
+        },
+        {
+          path: 'presupuesto',
+          name: 'obra-presupuesto',
+          component: ProyectoPresupuestoPage,
+        },
+        {
+          path: 'almacen',
+          name: 'obra-almacen',
+          component: ProyectoAlmacenPage,
+        },
+        {
+          path: 'personal',
+          name: 'obra-personal',
+          component: ProyectoPersonalPage,
+        },
+        {
+          path: 'recursos',
+          name: 'obra-recursos',
+          component: ProyectoRecursosPage,
+        },
+        {
+          path: 'avances',
+          name: 'obra-avances',
+          component: ProyectoAvancesPage,
+        },
+        {
+          path: 'financiamiento',
+          name: 'obra-financiamiento',
+          component: ProyectoFinanciamientoPage,
+        },
+        {
+          path: 'rentabilidad',
+          name: 'obra-rentabilidad',
+          component: ProyectoRentabilidadPage,
+        },
+        {
+          path: 'documentos',
+          name: 'obra-documentos',
+          component: ProyectoDocumentosPage,
+        },
+        {
+          path: 'bitacora',
+          name: 'obra-bitacora',
+          component: ProyectoBitacoraPage,
+        },
+        {
+          path: 'soma',
+          name: 'obra-soma',
+          component: ProyectoSomaPage,
+        },
+      ],
     },
     {
       path: '/',
@@ -203,69 +289,55 @@ const router = createRouter({
         {
           path: 'proyectos/:id(\\d+)',
           name: 'proyecto-ficha',
-          component: ProyectoFichaPage,
-          children: [
-            {
-              path: 'tareo',
-              name: 'proyecto-tareo',
-              component: ProyectoTareoPage,
-            },
-            {
-              path: 'planilla',
-              name: 'proyecto-planilla',
-              component: ProyectoPlanillaPage,
-            },
-            {
-              path: 'presupuesto',
-              name: 'proyecto-presupuesto',
-              component: ProyectoPresupuestoPage,
-            },
-            {
-              path: 'almacen',
-              name: 'proyecto-almacen',
-              component: ProyectoAlmacenPage,
-            },
-            {
-              path: 'recursos',
-              name: 'proyecto-recursos',
-              component: ProyectoRecursosPage,
-            },
-            {
-              path: 'personal',
-              name: 'proyecto-personal',
-              component: ProyectoPersonalPage,
-            },
-            {
-              path: 'avances',
-              name: 'proyecto-avances',
-              component: ProyectoAvancesPage,
-            },
-            {
-              path: 'financiamiento',
-              name: 'proyecto-financiamiento',
-              component: ProyectoFinanciamientoPage,
-            },
-            {
-              path: 'rentabilidad',
-              name: 'proyecto-rentabilidad',
-              component: ProyectoRentabilidadPage,
-            },
-            {
-              path: 'documentos',
-              name: 'proyecto-documentos',
-              component: ProyectoDocumentosPage,
-            },
-            {
-              path: 'bitacora',
-              name: 'proyecto-bitacora',
-              component: ProyectoBitacoraPage,
-            },
-            {
-              path: 'soma',
-              name: 'proyecto-soma',
-              component: ProyectoSomaPage,
-            },
-          ],
+          redirect: (to) => ({ name: 'obra-inicio', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/tareo',
+          redirect: (to) => ({ name: 'obra-tareo', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/planilla',
+          redirect: (to) => ({ name: 'obra-planilla', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/presupuesto',
+          redirect: (to) => ({ name: 'obra-presupuesto', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/almacen',
+          redirect: (to) => ({ name: 'obra-almacen', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/recursos',
+          redirect: (to) => ({ name: 'obra-recursos', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/personal',
+          redirect: (to) => ({ name: 'obra-personal', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/avances',
+          redirect: (to) => ({ name: 'obra-avances', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/financiamiento',
+          redirect: (to) => ({ name: 'obra-financiamiento', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/rentabilidad',
+          redirect: (to) => ({ name: 'obra-rentabilidad', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/documentos',
+          redirect: (to) => ({ name: 'obra-documentos', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/bitacora',
+          redirect: (to) => ({ name: 'obra-bitacora', params: { id: String(to.params.id) } }),
+        },
+        {
+          path: 'proyectos/:id(\\d+)/soma',
+          redirect: (to) => ({ name: 'obra-soma', params: { id: String(to.params.id) } }),
         },
         {
           path: 'soma/dashboard',
@@ -316,7 +388,7 @@ router.beforeEach((to) => {
   const session = getSession()
   const nombre = typeof to.name === 'string' ? to.name : ''
   if (esAlmacen(session?.rol) && RUTAS_FICHA_NO_ALMACEN.has(nombre) && to.params.id) {
-    return { name: 'proyecto-almacen', params: { id: to.params.id } }
+    return { name: 'obra-almacen', params: { id: to.params.id } }
   }
 
   const roles = to.matched

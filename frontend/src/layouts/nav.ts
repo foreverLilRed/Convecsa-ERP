@@ -118,51 +118,55 @@ export function getNavLabelByRouteName(name: string | symbol | null | undefined)
     return 'KPIs y desempeño'
   }
 
-  if (name === 'proyecto-ficha') {
+  if (name === 'obra-inicio' || name === 'proyecto-ficha') {
     return 'Ficha de obra'
   }
 
-  if (name === 'proyecto-tareo') {
+  if (name === 'obra-tareo' || name === 'proyecto-tareo') {
     return 'Tareo'
   }
 
-  if (name === 'proyecto-planilla') {
+  if (name === 'obra-planilla' || name === 'proyecto-planilla') {
     return 'Planilla RCC'
   }
 
-  if (name === 'proyecto-presupuesto') {
+  if (name === 'obra-presupuesto' || name === 'proyecto-presupuesto') {
     return 'Presupuesto'
   }
 
-  if (name === 'proyecto-almacen') {
+  if (name === 'obra-almacen' || name === 'proyecto-almacen') {
     return 'Almacén'
   }
 
-  if (name === 'proyecto-recursos') {
+  if (name === 'obra-personal' || name === 'proyecto-personal') {
+    return 'Obreros'
+  }
+
+  if (name === 'obra-recursos' || name === 'proyecto-recursos') {
     return 'Recursos'
   }
 
-  if (name === 'proyecto-avances') {
+  if (name === 'obra-avances' || name === 'proyecto-avances') {
     return 'Avances'
   }
 
-  if (name === 'proyecto-financiamiento') {
+  if (name === 'obra-financiamiento' || name === 'proyecto-financiamiento') {
     return 'Financiamiento'
   }
 
-  if (name === 'proyecto-rentabilidad') {
+  if (name === 'obra-rentabilidad' || name === 'proyecto-rentabilidad') {
     return 'Rentabilidad'
   }
 
-  if (name === 'proyecto-documentos') {
+  if (name === 'obra-documentos' || name === 'proyecto-documentos') {
     return 'Documentos'
   }
 
-  if (name === 'proyecto-bitacora') {
+  if (name === 'obra-bitacora' || name === 'proyecto-bitacora') {
     return 'Bitácora'
   }
 
-  if (name === 'proyecto-soma') {
+  if (name === 'obra-soma' || name === 'proyecto-soma') {
     return 'SOMA'
   }
 
@@ -198,6 +202,19 @@ export function getGroupIdForRouteName(name: string | symbol | null | undefined)
     || name === 'proyecto-documentos'
     || name === 'proyecto-bitacora'
     || name === 'proyecto-soma'
+    || name === 'obra-inicio'
+    || name === 'obra-tareo'
+    || name === 'obra-planilla'
+    || name === 'obra-presupuesto'
+    || name === 'obra-almacen'
+    || name === 'obra-personal'
+    || name === 'obra-recursos'
+    || name === 'obra-avances'
+    || name === 'obra-financiamiento'
+    || name === 'obra-rentabilidad'
+    || name === 'obra-documentos'
+    || name === 'obra-bitacora'
+    || name === 'obra-soma'
   ) {
     return 'proyectos'
   }

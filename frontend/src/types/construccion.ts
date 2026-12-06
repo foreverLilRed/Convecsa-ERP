@@ -31,6 +31,17 @@ export type Proyecto = {
   uitAnio: number
 }
 
+export type ProyectoResumen = {
+  proyectoId: number
+  obrerosActivos: number
+  alertas: number
+  alertasCriticas: number
+  avanceMesPct: number | null
+  valorizacionesPendientes: number
+  periodosBorrador: number
+  ultimoTareo: string | null
+}
+
 export type ProyectoRequest = {
   codigo: string
   nombre: string
